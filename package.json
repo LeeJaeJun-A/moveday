@@ -1,0 +1,24 @@
+{
+  "name": "moveday",
+  "version": "1.0.0",
+  "private": true,
+  "description": "이사날 (MoveDay) — 새 동네 이사 전후 2주, 생활 인프라 정착표 & 이사 예산 계산기 (Powered by GenRank.com API v2)",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.8.2"
+  }
+}
