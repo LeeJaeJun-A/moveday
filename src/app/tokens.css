@@ -1,57 +1,66 @@
 :root {
-  /* Fonts */
+  /* Typography */
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  /* Warm Archival Paper & Ink Ledger Palette */
-  --color-paper: #f6f4ee;
-  --color-paper-2: #ede9df;
-  --color-paper-3: #e3ddd0;
-  --color-surface: #fdfcf9;
-  --color-ink: #171614;
-  --color-ink-2: #3d3b36;
-  --color-ink-muted: #666259;
-  --color-line: #d7d1c4;
-  --color-line-strong: #b7afa0;
+  /* Bespoke Graphite & Daylight Slate Palette (Non-stock, >=4.5:1 AA contrast) */
+  --color-canvas: #f5f6f8;
+  --color-surface: #fcfcfd;
+  --color-panel: #eef1f5;
+  --color-panel-hover: #e3e7ee;
 
-  /* Single Terracotta Stamp Accent & Functional States */
-  --color-accent: #bd4322;
-  --color-accent-hover: #9e3518;
-  --color-accent-soft: #f9ebe6;
-  --color-accent-ink: #fdf9f6;
+  --color-ink: #14181f;
+  --color-ink-2: #2f3744;
+  --color-ink-muted: #525c6b;
+  --color-ink-subtle: #626c7c;
 
-  --color-verified: #1c5c47;
-  --color-verified-soft: #e6f2ed;
+  --color-line: #dfe4ec;
+  --color-line-strong: #c5cdd9;
 
-  --color-caution: #8a5311;
-  --color-caution-soft: #faefd9;
+  /* Primary Ink Action (Single filled button recipe) */
+  --color-accent: #14181f;
+  --color-accent-hover: #252c38;
+  --color-accent-ink: #f7f9fb;
+  --color-accent-soft: #eef1f6;
 
-  --color-danger: #9c2b23;
-  --color-danger-soft: #fbe9e7;
+  /* Semantic State Tokens */
+  --color-verified: #066a4e;
+  --color-verified-soft: #eaf8f3;
+  --color-verified-line: #a2e8cf;
 
-  --color-focus: #171614;
-  --color-print-bg: #fefdfb;
-  --color-print-ink: #121110;
+  --color-caution: #9a4a08;
+  --color-caution-soft: #fef8e8;
+  --color-caution-line: #f7dc9c;
 
-  /* Scale & Rhythm (1.15 app ratio) */
-  --text-xs: 0.78rem;
-  --text-sm: 0.88rem;
-  --text-base: 1rem;
-  --text-md: 1.125rem;
-  --text-lg: 1.3rem;
-  --text-xl: 1.55rem;
-  --text-2xl: 1.9rem;
+  --color-danger: #a8201a;
+  --color-danger-soft: #fdf0ef;
 
-  /* Radii — one per nesting level */
-  --radius-outer: 8px;
-  --radius-control: 5px;
-  --radius-tag: 3px;
+  --color-focus: #14181f;
+  --color-backdrop: rgba(20, 24, 31, 0.44);
+  --color-shadow: rgba(20, 24, 31, 0.14);
 
-  /* Motion — state only */
-  --dur-micro: 110ms;
+  --color-print-bg: #fefefe;
+  --color-print-ink: #111318;
+
+  /* Fixed Product Type Scale (1.14 ratio) */
+  --text-xs: 0.775rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.965rem;
+  --text-md: 1.08rem;
+  --text-lg: 1.24rem;
+  --text-xl: 1.48rem;
+  --text-2xl: 1.78rem;
+
+  /* Radii — clean modern product geometry */
+  --radius-outer: 12px;
+  --radius-control: 8px;
+  --radius-tag: 6px;
+
+  /* Fast State Motion */
+  --dur-micro: 120ms;
   --dur-short: 180ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Layout */
-  --container-max: 78rem;
+  /* Container */
+  --container-max: 80rem;
 }

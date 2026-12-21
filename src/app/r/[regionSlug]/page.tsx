@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: RegionPageProps): Promise<Met
 
   const title = `${region.fullNameKo} 이사 정착표 — 병원·청소·정비소 6개 AI 교차 언급 및 이사 예산`;
   const description = `${region.fullNameKo} 이사 전후 2주, 음력 손없는날 포장이사·입주청소 비용 계산과 치과·정형외과·동물병원·정비소 6개 AI 검색 교차 언급 후보 및 인용 출처를 대조합니다. (출처: GenRank.com)`;
+  const ogImg = `/r/${region.slug}/opengraph-image`;
 
   return {
     title,
@@ -36,11 +37,13 @@ export async function generateMetadata({ params }: RegionPageProps): Promise<Met
       description,
       url: `/r/${region.slug}`,
       type: "website",
+      images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: [ogImg],
     },
   };
 }

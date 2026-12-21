@@ -1,3 +1,4 @@
+import { estimateRoadDistanceKm } from "./region-coords";
 import type { HouseholdProfile, MoveDistance, MoveType } from "./types";
 
 export interface LunarDayAssessment {
@@ -6,8 +7,8 @@ export interface LunarDayAssessment {
   lunarLabel: string;
   lunarDay: number | null;
   isSonEomNeunNal: boolean; // 음력 끝자리 9 또는 0 (9, 10, 19, 20, 29, 30)
-  isWeekendPeak: boolean; // 금요일 또는 토요일 (이사 수요 최고점)
-  surchargeRate: number; // 0 ~ 0.38
+  isWeekendPeak: boolean; // 금요일 또는 토요일
+  surchargeRate: number;
   surchargeReasonKo: string;
 }
 
@@ -30,6 +31,7 @@ export interface BudgetLineItem {
 export interface MovingBudgetResult {
   dateAssessment: LunarDayAssessment;
   alternativeDates: AlternativeDateOption[];
+  estimatedKm: number | null;
   items: BudgetLineItem[];
   totalMinKrw: number;
   totalMaxKrw: number;
@@ -38,32 +40,45 @@ export interface MovingBudgetResult {
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
-export function getDefaultMoveDate(now = new Date()): string {
-  const target = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-  const y = target.getFullYear();
-  const m = String(target.getMonth() + 1).padStart(2, "0");
-  const d = String(target.getDate()).padStart(2, "0");
+// KST(UTC+9) 고정 날짜 산출 — 서버(UTC)·해외 브라우저·한국 브라우저 24시간 동일 결과 보장
+export function getDefaultMoveDate(nowMs = Date.now()): string {
+  const kstTarget = new Date(nowMs + (14 * 24 + 9) * 60 * 60 * 1000);
+  const y = kstTarget.getUTCFullYear();
+  const m = String(kstTarget.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(kstTarget.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function addDaysYmd(ymd: string, offsetDays: number): string {
+  const [y, m, d] = ymd.split("-").map((n) => Number.parseInt(n, 10));
+  const utc = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + offsetDays));
+  const ny = utc.getUTCFullYear();
+  const nm = String(utc.getUTCMonth() + 1).padStart(2, "0");
+  const nd = String(utc.getUTCDate()).padStart(2, "0");
+  return `${ny}-${nm}-${nd}`;
 }
 
 export function assessMoveDate(dateStr: string): LunarDayAssessment {
   const safeStr = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getDefaultMoveDate();
-  const dt = new Date(`${safeStr}T12:00:00+09:00`);
-  const validDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
-  const weekdayIdx = validDt.getDay();
+  const [y, m, d] = safeStr.split("-").map((n) => Number.parseInt(n, 10));
+  const utcNoonKst = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 3, 0, 0)); // 12:00 KST === 03:00 UTC
+  const weekdayIdx = new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay();
   const weekdayKo = WEEKDAY_KO[weekdayIdx] ?? "평";
 
   let lunarLabel = "음력 정보 확인 불가";
   let lunarDay: number | null = null;
   try {
-    const fmt = new Intl.DateTimeFormat("ko-KR-u-ca-chinese", {
-      month: "short",
+    const parts = new Intl.DateTimeFormat("ko-KR-u-ca-chinese", {
+      timeZone: "Asia/Seoul",
+      month: "numeric",
       day: "numeric",
-    });
-    lunarLabel = `음력 ${fmt.format(validDt)}`;
-    const dayMatch = lunarLabel.match(/(\d+)\s*일/);
-    if (dayMatch) {
-      lunarDay = Number.parseInt(dayMatch[1], 10);
+    }).formatToParts(utcNoonKst);
+
+    const monthVal = parts.find((p) => p.type === "month")?.value?.replace(/[^0-9윤]/g, "");
+    const dayVal = parts.find((p) => p.type === "day")?.value?.replace(/[^0-9]/g, "");
+    if (monthVal && dayVal) {
+      lunarDay = Number.parseInt(dayVal, 10);
+      lunarLabel = `음력 ${monthVal}월 ${lunarDay}일`;
     }
   } catch {
     lunarDay = null;
@@ -71,7 +86,7 @@ export function assessMoveDate(dateStr: string): LunarDayAssessment {
 
   const isSonEomNeunNal =
     lunarDay !== null && (lunarDay % 10 === 9 || lunarDay % 10 === 0);
-  const isWeekendPeak = weekdayIdx === 5 || weekdayIdx === 6; // 금, 토
+  const isWeekendPeak = weekdayIdx === 5 || weekdayIdx === 6;
   const isSunday = weekdayIdx === 0;
 
   let surchargeRate = 0;
@@ -79,18 +94,18 @@ export function assessMoveDate(dateStr: string): LunarDayAssessment {
 
   if (isSonEomNeunNal) {
     surchargeRate += 0.25;
-    reasons.push("손없는 날(음력 9·0일) 성수기 할증 +25%");
+    reasons.push("손없는 날(음력 9·0일) +25%");
   }
   if (isWeekendPeak) {
     surchargeRate += 0.12;
-    reasons.push(`${weekdayKo}요일 주말 집중 할증 +12%`);
+    reasons.push(`${weekdayKo}요일 집중 +12%`);
   } else if (isSunday) {
     surchargeRate += 0.08;
-    reasons.push("일요일 작업 할증 +8%");
+    reasons.push("일요일 작업 +8%");
   }
 
   if (reasons.length === 0) {
-    reasons.push("평일 비할증 구간 (표준 단가)");
+    reasons.push("평일 표준 단가");
   }
 
   return {
@@ -101,12 +116,16 @@ export function assessMoveDate(dateStr: string): LunarDayAssessment {
     isSonEomNeunNal,
     isWeekendPeak,
     surchargeRate,
-    surchargeReasonKo: reasons.join(" / "),
+    surchargeReasonKo: reasons.join(" · "),
   };
 }
 
-function getBaseMovingCost(areaPyeong: number, moveType: MoveType, distance: MoveDistance): number {
-  // 2026-2027 국내 이사 표준 인력·트럭 톤수 기준 중윗값 (원)
+function getBaseMovingCost(
+  areaPyeong: number,
+  moveType: MoveType,
+  distance: MoveDistance,
+  estimatedKm: number | null
+): number {
   let base = 950_000;
   if (areaPyeong <= 12) {
     base = moveType === "studio" ? 320_000 : moveType === "semi" ? 480_000 : 680_000;
@@ -120,15 +139,33 @@ function getBaseMovingCost(areaPyeong: number, moveType: MoveType, distance: Mov
     base = moveType === "studio" ? 1_050_000 : moveType === "semi" ? 1_480_000 : 2_050_000;
   }
 
+  if (estimatedKm !== null) {
+    // 20km 초과분부터 10km당 장거리 운임 가산 (국내 5톤 포장이사 트럭 거리 가산 기준)
+    const extraKm = Math.max(0, estimatedKm - 15);
+    const kmAddon = Math.min(850_000, Math.round((extraKm * 18_000) / 10_000) * 10_000);
+    return base + kmAddon;
+  }
+
   const distanceMultiplier =
     distance === "same_district" ? 1.0 : distance === "same_city" ? 1.12 : 1.38;
 
   return Math.round((base * distanceMultiplier) / 10_000) * 10_000;
 }
 
-export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetResult {
+export function calculateMovingBudget(
+  profile: HouseholdProfile,
+  toRegionSlug?: string
+): MovingBudgetResult {
   const dateAssessment = assessMoveDate(profile.moveDate);
-  const baseMoving = getBaseMovingCost(profile.areaPyeong, profile.moveType, profile.distance);
+  const estimatedKm = toRegionSlug
+    ? estimateRoadDistanceKm(profile.fromRegionSlug, toRegionSlug)
+    : null;
+  const baseMoving = getBaseMovingCost(
+    profile.areaPyeong,
+    profile.moveType,
+    profile.distance,
+    estimatedKm
+  );
   const surchargedMoving =
     Math.round((baseMoving * (1 + dateAssessment.surchargeRate)) / 10_000) * 10_000;
 
@@ -139,17 +176,19 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
         ? "반포장이사"
         : "원룸·용달이사";
   const distKo =
-    profile.distance === "same_district"
-      ? "동일 시·군·구 내 이동"
-      : profile.distance === "same_city"
-        ? "시·도 내 타 구 이동"
-        : "타 시·도 장거리 이동";
+    estimatedKm !== null
+      ? `예상 도로 거리 약 ${estimatedKm}km`
+      : profile.distance === "same_district"
+        ? "동일 시·군·구 내 이동"
+        : profile.distance === "same_city"
+          ? "시·도 내 타 구 이동"
+          : "타 시·도 장거리 이동";
 
   const items: BudgetLineItem[] = [
     {
       id: "moving_truck",
-      label: `${moveTypeKo} 기본 운임 (${profile.areaPyeong}평형 기준)`,
-      detail: `${distKo}, ${dateAssessment.surchargeReasonKo}`,
+      label: `${moveTypeKo} 운임 (${profile.areaPyeong}평형)`,
+      detail: `${distKo} / ${dateAssessment.surchargeReasonKo}`,
       minKrw: Math.round((surchargedMoving * 0.88) / 10_000) * 10_000,
       maxKrw: Math.round((surchargedMoving * 1.15) / 10_000) * 10_000,
       midKrw: surchargedMoving,
@@ -160,8 +199,8 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
     const ladderMid = profile.areaPyeong >= 30 ? 320_000 : 240_000;
     items.push({
       id: "ladder",
-      label: "사다리차 상·하차 장비비",
-      detail: "출발지·도착지 양방향 사다리차 배차 기준 (엘리베이터 작업 시 절감 가능)",
+      label: "사다리차 상·하차 장비",
+      detail: "출발·도착 양방향 배차 기준 (엘리베이터 이용 시 절감)",
       minKrw: ladderMid - 40_000,
       maxKrw: ladderMid + 80_000,
       midKrw: ladderMid,
@@ -170,11 +209,14 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
 
   if (profile.moveInCleaning) {
     const perPyeong = 13_500;
-    const cleanMid = Math.max(200_000, Math.round((profile.areaPyeong * perPyeong) / 10_000) * 10_000);
+    const cleanMid = Math.max(
+      200_000,
+      Math.round((profile.areaPyeong * perPyeong) / 10_000) * 10_000
+    );
     items.push({
       id: "cleaning",
-      label: `입주·거주 청소 (${profile.areaPyeong}평 × 약 1.35만 원)`,
-      detail: "주방 후드·욕실·창틀 기본 공실 청소 기준 (줄눈·새집증후군 별도)",
+      label: `입주·거주 청소 (${profile.areaPyeong}평)`,
+      detail: "평당 약 1.35만 원 공실 기본 청소 기준",
       minKrw: Math.round((cleanMid * 0.9) / 10_000) * 10_000,
       maxKrw: Math.round((cleanMid * 1.2) / 10_000) * 10_000,
       midKrw: cleanMid,
@@ -185,8 +227,8 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
     const acMid = profile.acInstallCount * 220_000;
     items.push({
       id: "ac_install",
-      label: `에어컨 이전 설치 및 배관·가스 충전 (${profile.acInstallCount}대)`,
-      detail: "벽걸이·스탠드 기본 탈부착 및 배관 연장 평균치 (매립배관·앵글 추가 시 상승)",
+      label: `에어컨 이전·배관 (${profile.acInstallCount}대)`,
+      detail: "탈부착·기본 배관·냉매 충전 평균",
       minKrw: Math.round((acMid * 0.82) / 10_000) * 10_000,
       maxKrw: Math.round((acMid * 1.35) / 10_000) * 10_000,
       midKrw: acMid,
@@ -196,8 +238,8 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
   const settleMiscMid = profile.areaPyeong <= 15 ? 90_000 : 160_000;
   items.push({
     id: "admin_misc",
-    label: "전입·폐기물 스티커·도어락·소모품 예비비",
-    detail: "대형폐기물 배출 신고, 종량제봉투, 확정일자 수수료, 건전지·멀티탭 등",
+    label: "폐기물 스티커·확정일자·소모품",
+    detail: "대형폐기물 배출, 종량제봉투, 도어락 건전지 등",
     minKrw: settleMiscMid - 30_000,
     maxKrw: settleMiscMid + 70_000,
     midKrw: settleMiscMid,
@@ -207,18 +249,12 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
   const totalMaxKrw = items.reduce((sum, i) => sum + i.maxKrw, 0);
   const totalMidKrw = items.reduce((sum, i) => sum + i.midKrw, 0);
 
-  // 손없는날 또는 주말 할증이 걸린 경우 ±7일 내 가장 저렴한 평일 비할증 대안 날짜 최대 3개 제안
   const alternativeDates: AlternativeDateOption[] = [];
   if (dateAssessment.surchargeRate > 0) {
-    const baseDt = new Date(`${dateAssessment.date}T12:00:00+09:00`);
     const offsets = [-3, -2, -1, 1, 2, 3, -4, 4, -5, 5];
     for (const off of offsets) {
       if (alternativeDates.length >= 3) break;
-      const cand = new Date(baseDt.getTime() + off * 24 * 60 * 60 * 1000);
-      const y = cand.getFullYear();
-      const m = String(cand.getMonth() + 1).padStart(2, "0");
-      const d = String(cand.getDate()).padStart(2, "0");
-      const candStr = `${y}-${m}-${d}`;
+      const candStr = addDaysYmd(dateAssessment.date, off);
       const candAssess = assessMoveDate(candStr);
       if (candAssess.surchargeRate === 0) {
         const saving = surchargedMoving - baseMoving;
@@ -237,6 +273,7 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
   return {
     dateAssessment,
     alternativeDates,
+    estimatedKm,
     items,
     totalMinKrw,
     totalMaxKrw,
@@ -246,18 +283,17 @@ export function calculateMovingBudget(profile: HouseholdProfile): MovingBudgetRe
 
 export function formatManwon(krw: number): string {
   const man = Math.round(krw / 10_000);
-  if (man >= 100) {
-    return `${man.toLocaleString("ko-KR")}만 원`;
-  }
-  return `${man}만 원`;
+  return `${man.toLocaleString("ko-KR")}만 원`;
 }
 
 export interface MovingTimelineTask {
+  id: string;
   offsetDays: number;
   dLabel: string;
   dateStr: string;
   title: string;
   description: string;
+  actionLinks?: Array<{ label: string; url: string }>;
 }
 
 export function buildMovingTimeline(
@@ -268,15 +304,6 @@ export function buildMovingTimeline(
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(profile.moveDate)
     ? profile.moveDate
     : getDefaultMoveDate();
-  const base = new Date(`${safeDate}T09:00:00+09:00`);
-
-  const dateAt = (offset: number) => {
-    const dt = new Date(base.getTime() + offset * 24 * 60 * 60 * 1000);
-    const y = dt.getFullYear();
-    const m = String(dt.getMonth() + 1).padStart(2, "0");
-    const d = String(dt.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  };
 
   const moverPick = pickedPlacesByKey["services-logistics-moving"];
   const cleanPick = pickedPlacesByKey["services-home-cleaning"];
@@ -287,71 +314,139 @@ export function buildMovingTimeline(
   const vetPick = pickedPlacesByKey["services-pets-vets"];
   const autoPick = pickedPlacesByKey["services-auto-repair"];
 
-  const tasks: MovingTimelineTask[] = [
+  return [
     {
+      id: "d-14-quote",
       offsetDays: -14,
       dLabel: "D-14",
-      dateStr: dateAt(-14),
+      dateStr: addDaysYmd(safeDate, -14),
       title: `${regionName} 이삿짐·입주청소 견적 비교 및 계약`,
       description: [
-        moverPick ? `검토 이삿짐 후보: ${moverPick}` : "이삿짐센터 최소 2~3곳 방문/비대면 견적 비교",
+        moverPick ? `이삿짐 후보: ${moverPick}` : "이삿짐 2~3곳 비교 견적",
         profile.moveInCleaning
           ? cleanPick
-            ? `검토 청소업체 후보: ${cleanPick}`
-            : "입주청소 작업 시간대(오전/오후) 확정"
+            ? `청소 후보: ${cleanPick}`
+            : "입주청소 시간 확정"
           : null,
-        "사다리차 진입 가능 여부 및 엘리베이터 사용 예약(관리사무소)",
+        "관리사무소 엘리베이터·사다리차 예약",
       ]
         .filter(Boolean)
         .join(" / "),
     },
     {
+      id: "d-7-telecom",
       offsetDays: -7,
       dLabel: "D-7",
-      dateStr: dateAt(-7),
-      title: "인터넷 이전 예약·대형폐기물 신고·우편물 주소 이전",
+      dateStr: addDaysYmd(safeDate, -7),
+      title: "인터넷 이전 예약·대형폐기물 배출·우편물 주소 이전",
       description: [
-        ispPick ? `인터넷·IPTV 후보(${ispPick}) 설치 기사 방문 시간 확정` : "인터넷·IPTV 이전 설치 예약",
-        "버릴 가구·가전 지자체 대형폐기물 스티커 발부 또는 당근 나눔 정리",
-        profile.hasKids ? "어린이집·학교 전학 서류 및 예방접종 기록 확인" : null,
+        ispPick ? `인터넷·IPTV(${ispPick}) 기사 방문 시간 선점` : "인터넷·IPTV 이전 신청",
+        "불용 가구 대형폐기물 신고 및 주거이전 우편물 전송 신청",
       ]
         .filter(Boolean)
         .join(" / "),
+      actionLinks: [
+        { label: "우체국 주거이전 서비스", url: "https://service.epost.go.kr/front.RetrieveAddressMoveInfo.postal" },
+      ],
     },
     {
+      id: "d-3-finance",
+      offsetDays: -3,
+      dLabel: "D-3",
+      dateStr: addDaysYmd(safeDate, -3),
+      title: "잔금 이체 한도 상향·도시가스 철거/연결 예약",
+      description:
+        "모바일 OTP 및 1일·1회 이체 한도 확인, 관할 도시가스 고객센터 전출입 방문 예약",
+    },
+    {
+      id: "d-1-pack",
       offsetDays: -1,
       dLabel: "D-1",
-      dateStr: dateAt(-1),
-      title: "냉장고 정리·귀중품 별도 보관·잔금 이체 한도 점검",
+      dateStr: addDaysYmd(safeDate, -1),
+      title: "냉장고 정리·귀중품 별도 보관·계량기 촬영 준비",
       description:
-        "은행 모바일 OTP 및 1일·1회 이체 한도 상향 확인, 기존 집 도시가스·전기·수도 계량기 촬영 준비",
+        "노트북·인감·계약서 직접 휴대 가방 분리, 전기·수도·가스 계량기 검침 준비",
+      actionLinks: [
+        { label: "한전ON 이사 전기요금 정산", url: "https://online.kepco.co.kr" },
+      ],
     },
     {
+      id: "d-0-move",
       offsetDays: 0,
       dLabel: "D-Day",
-      dateStr: dateAt(0),
-      title: `${regionName} 이사 당일 — 잔금·전입신고·확정일자`,
+      dateStr: addDaysYmd(safeDate, 0),
+      title: `${regionName} 잔금 정산·전입신고·확정일자 완료`,
       description:
-        "공과금·관리비 정산, 잔금 지급 후 열쇠·도어락 비밀번호 변경, 정부24 또는 관할 주민센터 전입신고 및 확정일자 완료",
+        "관리비 정산 및 잔금 이체, 도어락 비밀번호 변경 후 당일 전입신고·확정일자 접수(대항력 확보)",
+      actionLinks: [
+        { label: "정부24 온라인 전입신고", url: "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000016" },
+        { label: "인터넷등기소 확정일자", url: "https://www.iros.go.kr" },
+      ],
     },
     {
+      id: "d-7-anchor",
       offsetDays: 7,
       dLabel: "D+7",
-      dateStr: dateAt(7),
-      title: `${regionName} 우리 집 1차 병원·생활 비상연락망 위치 확인`,
-      description: [
-        dentalPick ? `치과: ${dentalPick}` : null,
-        orthoPick ? `정형외과: ${orthoPick}` : null,
-        profile.hasKids && pedPick ? `소아청소년과: ${pedPick}` : null,
-        profile.hasPets && vetPick ? `동물병원: ${vetPick}` : null,
-        profile.hasCar && autoPick ? `자동차 정비소: ${autoPick}` : null,
-      ]
-        .filter(Boolean)
-        .join(" / ") || "선택한 동네 병원·정비소 진료 시간 및 주차 여부 미리 확인",
+      dateStr: addDaysYmd(safeDate, 7),
+      title: `${regionName} 우리 집 1차 병원·정비소 위치 파악`,
+      description:
+        [
+          dentalPick ? `치과: ${dentalPick}` : null,
+          orthoPick ? `정형외과: ${orthoPick}` : null,
+          profile.hasKids && pedPick ? `소아과: ${pedPick}` : null,
+          profile.hasPets && vetPick ? `동물병원: ${vetPick}` : null,
+          profile.hasCar && autoPick ? `정비소: ${autoPick}` : null,
+        ]
+          .filter(Boolean)
+          .join(" / ") || "확정한 동네 단골 후보의 평일 야간·토요일 진료 시간 확인",
     },
   ];
+}
 
-  return tasks;
+export function buildKakaoShareSummary(params: {
+  fromRegionName?: string | null;
+  toRegionName: string;
+  profile: HouseholdProfile;
+  budget: MovingBudgetResult;
+  picksList: Array<{ categoryLabel: string; placeName: string }>;
+  shareUrl: string;
+  latestWeek: string | null;
+}): string {
+  const { fromRegionName, toRegionName, profile, budget, picksList, shareUrl, latestWeek } =
+    params;
+  const routeLine = fromRegionName
+    ? `${fromRegionName} → ${toRegionName}${
+        budget.estimatedKm ? ` (약 ${budget.estimatedKm}km)` : ""
+      }`
+    : `${toRegionName} 전입`;
+
+  const lines: string[] = [
+    `[${toRegionName} 이사 정착표 요약]`,
+    `• 이동: ${routeLine} / ${profile.areaPyeong}평형`,
+    `• 예정일: ${budget.dateAssessment.date}(${budget.dateAssessment.weekdayKo}) ${budget.dateAssessment.lunarLabel}`,
+    `• 예상 부대비용: 약 ${formatManwon(budget.totalMidKrw)} (${budget.dateAssessment.surchargeReasonKo})`,
+  ];
+
+  if (budget.alternativeDates[0]) {
+    lines.push(
+      `  └ 비할증 평일(${budget.alternativeDates[0].date} ${budget.alternativeDates[0].weekdayKo}) 조정 시 약 ${formatManwon(budget.alternativeDates[0].estimatedSavingKrw)} 절감`
+    );
+  }
+
+  if (picksList.length > 0) {
+    lines.push("", "[6개 AI 교차 언급 동네 비상연락망]");
+    for (const p of picksList) {
+      lines.push(`• ${p.categoryLabel}: ${p.placeName}`);
+    }
+  }
+
+  lines.push(
+    "",
+    `상세 시트·지도 보기: ${shareUrl}`,
+    `데이터 출처: GenRank.com (${latestWeek ?? "최신"} 주간 측정)`
+  );
+
+  return lines.join("\n");
 }
 
 function escapeIcsText(text: string): string {
@@ -382,13 +477,11 @@ export function buildMovingScheduleIcs(
 
   for (const task of tasks) {
     const ymd = task.dateStr.replace(/-/g, "");
-    const nextDt = new Date(`${task.dateStr}T12:00:00+09:00`);
-    nextDt.setDate(nextDt.getDate() + 1);
-    const nextYmd = `${nextDt.getFullYear()}${String(nextDt.getMonth() + 1).padStart(2, "0")}${String(nextDt.getDate()).padStart(2, "0")}`;
+    const nextYmd = addDaysYmd(task.dateStr, 1).replace(/-/g, "");
 
     lines.push(
       "BEGIN:VEVENT",
-      `UID:moveday-${ymd}-${task.offsetDays}@moveday.local`,
+      `UID:moveday-${ymd}-${task.id}@moveday.app`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${ymd}`,
       `DTEND;VALUE=DATE:${nextYmd}`,

@@ -24,17 +24,26 @@ export async function generateMetadata({ params }: BrandPageProps): Promise<Meta
     : "";
   const title = `${regionPrefix}${overview.entity.name} — 6개 AI 추천 질문·동시 언급 후보·출처 기록`;
   const description = `${regionPrefix}${overview.entity.name}의 최근 4주 AI 검색 언급 빈도, 함께 비교되는 경쟁 후보 및 인용 출처 도메인 분석입니다. (출처: GenRank.com)`;
+  const encoded = encodeURIComponent(overview.entity.slug);
+  const ogImg = `/b/${encoded}/opengraph-image`;
 
   return {
     title,
     description,
     alternates: {
-      canonical: `/b/${encodeURIComponent(overview.entity.slug)}`,
+      canonical: `/b/${encoded}`,
     },
     openGraph: {
       title,
       description,
-      url: `/b/${encodeURIComponent(overview.entity.slug)}`,
+      url: `/b/${encoded}`,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImg],
     },
   };
 }
@@ -204,15 +213,30 @@ export default async function BrandDetailPage({ params }: BrandPageProps) {
                     {questions.map((q) => (
                       <tr key={q.slug}>
                         <td>
-                          <div style={{ fontWeight: 700 }}>“{q.text}”</div>
-                          <div style={{ fontSize: "var(--text-xs)", marginTop: "0.2rem" }}>
+                          <div style={{ fontWeight: 700 }}>
+                            <Link
+                              href={`/q/${encodeURIComponent(q.slug)}`}
+                              prefetch={false}
+                              className="place-name-link"
+                            >
+                              “{q.text}”
+                            </Link>
+                          </div>
+                          <div style={{ fontSize: "var(--text-xs)", marginTop: "0.2rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                            <Link
+                              href={`/q/${encodeURIComponent(q.slug)}`}
+                              prefetch={false}
+                              className="mini-pill-link"
+                            >
+                              6개 AI 원문 보기
+                            </Link>
                             <a
                               href={`https://www.genrank.com/ko-kr/q/${encodeURIComponent(q.slug)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-link"
                             >
-                              GenRank 질문 원본 ({q.from_week} ~ {q.to_week})
+                              출처: GenRank.com ({q.from_week} ~ {q.to_week})
                             </a>
                           </div>
                         </td>

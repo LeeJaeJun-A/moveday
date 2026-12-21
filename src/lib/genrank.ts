@@ -144,7 +144,8 @@ async function performDirectGenRankFetch<T>(
   apiPath: string,
   etag: string | null = null,
   fallbackData?: T,
-  fallbackStaleHeader: string | null = null
+  fallbackStaleHeader: string | null = null,
+  allowShortRetry = true
 ): Promise<{ data: T; staleHeader: string | null; etag: string | null; weekStart: string | null }> {
   const apiKey = process.env.GENRANK_API_KEY?.trim();
   if (!apiKey) {
@@ -194,6 +195,25 @@ async function performDirectGenRankFetch<T>(
           // Non-JSON error body
         }
 
+        if (
+          allowShortRetry &&
+          res.status === 429 &&
+          errBody.code !== "QUOTA_EXCEEDED" &&
+          retrySec !== null &&
+          retrySec >= 1 &&
+          retrySec <= 8
+        ) {
+          clearTimeout(timer);
+          await new Promise((r) => setTimeout(r, (retrySec + 0.5) * 1000));
+          return await performDirectGenRankFetch<T>(
+            apiPath,
+            etag,
+            fallbackData,
+            fallbackStaleHeader,
+            false
+          );
+        }
+
         throw new GenRankError(
           errBody.error || `GenRank API 응답 오류 (${res.status})`,
           res.status,
@@ -227,13 +247,21 @@ async function performDirectGenRankFetch<T>(
   });
 }
 
-// Globally shared across all Vercel Serverless instances via Next.js Data Cache (6 hours)
+// Globally shared across all Vercel Serverless instances, keyed by (apiPath, weekKey) for 24h
 const fetchGenRankVercelDataCache = unstable_cache(
+  async (apiPath: string, _weekKey: string) => {
+    return await performDirectGenRankFetch<unknown>(apiPath);
+  },
+  ["moveday-genrank-v2-weekly"],
+  { revalidate: 86_400 }
+);
+
+const fetchGenRankRunsCache = unstable_cache(
   async (apiPath: string) => {
     return await performDirectGenRankFetch<unknown>(apiPath);
   },
-  ["moveday-genrank-v2-shared"],
-  { revalidate: 21_600 }
+  ["moveday-genrank-v2-runs"],
+  { revalidate: 1_800 }
 );
 
 async function fetchGenRankRaw<T>(
@@ -288,7 +316,12 @@ async function fetchGenRankRaw<T>(
 
   const task = (async () => {
     try {
-      const shared = (await fetchGenRankVercelDataCache(apiPath)) as {
+      const isRunsRoute = apiPath.startsWith("/runs?");
+      const shared = (
+        isRunsRoute
+          ? await fetchGenRankRunsCache(apiPath)
+          : await fetchGenRankVercelDataCache(apiPath, options.expectedWeek ?? "latest")
+      ) as {
         data: T;
         staleHeader: string | null;
         etag: string | null;
@@ -1223,6 +1256,106 @@ export async function getEntityDetailBundle(
         ...s,
         domain: formatReadableDomain(s.domain),
       })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getQuestionDetailBundle(questionSlug: string): Promise<{
+  question: GenRankQuestionResultsResponse["question"];
+  weekStart: string;
+  methodologyVersion: string;
+  region: RegionOption | null;
+  genrankQuestionUrl: string;
+  fromWeek4w: string | null;
+  toWeek4w: string | null;
+  responses: Array<{
+    modelId: string;
+    modelKoName: string;
+    shortLabel: string;
+    group: "search" | "chat";
+    responseText: string | null;
+    entities: Array<{ slug: string; name: string; rank: number }>;
+    citations: Array<{ url: string; domain: string; title: string; typeKo: string }>;
+  }>;
+} | null> {
+  try {
+    const [{ regions, allById }, weeks] = await Promise.all([
+      getActiveRegions(),
+      getLatestCompletedWeeks(),
+    ]);
+
+    let regionOption: RegionOption | null = null;
+    let regionIdParam = "";
+
+    const doubleDashIdx = questionSlug.indexOf("--");
+    if (doubleDashIdx > 0) {
+      const regSlug = questionSlug.slice(doubleDashIdx + 2);
+      regionOption = regions.find((r) => r.slug === regSlug) ?? null;
+      if (regionOption) {
+        regionIdParam = `&region_id=${encodeURIComponent(regionOption.id)}`;
+      } else {
+        for (const rawReg of allById.values()) {
+          if (rawReg.slug === regSlug) {
+            regionIdParam = `&region_id=${encodeURIComponent(rawReg.id)}`;
+            break;
+          }
+        }
+      }
+    }
+
+    const expectedWeek = regionIdParam ? weeks.regionalWeek : weeks.nationalWeek;
+    const { data } = await fetchGenRankRaw<GenRankQuestionResultsResponse>(
+      `/questions/${encodeURIComponent(questionSlug)}/results?language=ko${regionIdParam}`,
+      { expectedWeek }
+    );
+
+    const responses = (data.responses ?? []).map((r) => {
+      const mInfo = MODEL_SHORT_INFO[r.model_id] ?? {
+        shortLabel: r.model_id.split("/").pop() ?? r.model_id,
+        koName: r.model_id,
+        group: r.model_id.startsWith("serpapi/") ? ("search" as const) : ("chat" as const),
+        order: 99,
+      };
+      return {
+        modelId: r.model_id,
+        modelKoName: mInfo.koName,
+        shortLabel: mInfo.shortLabel,
+        group: mInfo.group,
+        responseText: cleanAiProse(r.response_text) || null,
+        entities: (r.entities ?? []).map((e) => ({
+          slug: e.slug,
+          name: e.name,
+          rank: e.rank,
+        })),
+        citations: (r.citations ?? []).map((c) => {
+          const readableDom = formatReadableDomain(c.domain);
+          return {
+            url: c.url,
+            domain: readableDom,
+            title: c.title?.trim() || readableDom,
+            typeKo: SOURCE_TYPE_KO[c.type || "other"] ?? SOURCE_TYPE_KO.other,
+          };
+        }),
+      };
+    });
+
+    responses.sort(
+      (a, b) =>
+        (MODEL_SHORT_INFO[a.modelId]?.order ?? 99) -
+        (MODEL_SHORT_INFO[b.modelId]?.order ?? 99)
+    );
+
+    return {
+      question: data.question,
+      weekStart: data.week_start,
+      methodologyVersion: data.methodology_version,
+      region: regionOption,
+      genrankQuestionUrl: `https://www.genrank.com/ko-kr/q/${encodeURIComponent(data.question.slug)}`,
+      fromWeek4w: data.cells_4w?.from_week ?? null,
+      toWeek4w: data.cells_4w?.to_week ?? null,
+      responses,
     };
   } catch {
     return null;

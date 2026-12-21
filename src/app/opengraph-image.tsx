@@ -17,10 +17,10 @@ export default async function RootOgImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#f6f4ee",
-          color: "#171614",
+          backgroundColor: "#f5f6f8",
+          color: "#14181f",
           padding: "64px 72px",
-          border: "16px solid #ede9df",
+          border: "16px solid #eef1f5",
           fontFamily: fonts.length > 0 ? "NotoSansKR" : "sans-serif",
         }}
       >
@@ -37,8 +37,8 @@ export default async function RootOgImage() {
             <span style={{ fontSize: 42, fontWeight: 700 }}>이사날</span>
             <span
               style={{
-                backgroundColor: "#bd4322",
-                color: "#fdf9f6",
+                backgroundColor: "#14181f",
+                color: "#f7f9fb",
                 padding: "6px 16px",
                 fontSize: 22,
                 fontWeight: 700,

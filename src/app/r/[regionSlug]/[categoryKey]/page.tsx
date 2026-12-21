@@ -22,6 +22,7 @@ export async function generateMetadata({
   const catLabel = spec?.labelKo ?? categoryKey;
   const title = `${region.fullNameKo} ${catLabel} — 6개 AI 답변 원문·주간 추이·출처 대조`;
   const description = `${region.fullNameKo} ${catLabel} 질문에 대한 네이버 AI 브리핑, 네이버 AI탭, 구글 AI 개요, ChatGPT, Claude, Gemini의 실제 추천 후보, 최근 주간 언급 추이 및 인용 출처를 비교합니다. (출처: GenRank.com)`;
+  const ogImg = `/r/${region.slug}/${categoryKey}/opengraph-image`;
 
   return {
     title,
@@ -33,6 +34,13 @@ export async function generateMetadata({
       title,
       description,
       url: `/r/${region.slug}/${categoryKey}`,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImg],
     },
   };
 }
@@ -123,6 +131,15 @@ export default async function CategoryDeepDivePage({
               ) : null}
             </div>
             <div className="sheet-meta-links">
+              {pack.questionSlug ? (
+                <Link
+                  href={`/q/${encodeURIComponent(pack.questionSlug)}`}
+                  prefetch={false}
+                  className="mini-pill-link"
+                >
+                  질문 전용 페이지 (/q/{pack.questionSlug})
+                </Link>
+              ) : null}
               {pack.genrankQuestionUrl ? (
                 <a
                   href={pack.genrankQuestionUrl}
@@ -130,7 +147,7 @@ export default async function CategoryDeepDivePage({
                   rel="noopener noreferrer"
                   className="inline-link"
                 >
-                  GenRank 질문 상세 ({pack.questionSlug})
+                  GenRank 질문 원본
                 </a>
               ) : null}
               <a

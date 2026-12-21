@@ -385,6 +385,7 @@ export type MoveType = "full" | "semi" | "studio";
 export type MoveDistance = "same_district" | "same_city" | "intercity";
 
 export interface HouseholdProfile {
+  fromRegionSlug?: string | null;
   moveDate: string; // YYYY-MM-DD
   areaPyeong: number; // 10, 18, 24, 34, 42
   moveType: MoveType;

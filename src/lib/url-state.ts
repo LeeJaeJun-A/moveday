@@ -14,6 +14,7 @@ export function parseProfileFromSearchParams(
     return Array.isArray(v) ? v[0] : v;
   };
 
+  const fromRegionSlug = getOne("from")?.trim() || null;
   const rawDate = getOne("date");
   const moveDate =
     rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getDefaultMoveDate();
@@ -57,6 +58,7 @@ export function parseProfileFromSearchParams(
 
   return {
     profile: {
+      fromRegionSlug,
       moveDate,
       areaPyeong,
       moveType,
@@ -77,6 +79,9 @@ export function buildProfileQueryString(
   picks: Record<string, string> = {}
 ): string {
   const params = new URLSearchParams();
+  if (profile.fromRegionSlug) {
+    params.set("from", profile.fromRegionSlug);
+  }
   params.set("date", profile.moveDate);
   params.set("py", String(profile.areaPyeong));
   params.set("type", profile.moveType);
