@@ -5,7 +5,7 @@ import { getActiveRegions } from "@/lib/genrank";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://moveday-genrank.vercel.app";
+    "https://moveday-five.vercel.app";
   const now = new Date();
 
   const entries: MetadataRoute.Sitemap = [

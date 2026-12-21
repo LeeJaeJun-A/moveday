@@ -3,6 +3,7 @@
 **새 동네 이사 전후 2주, 음력 손없는날 이사 비용 계산서와 6개 AI 검색 교차 언급 기반 우리 집 생활 인프라 정착표**
 
 > **GenRank.com 개발·영상 공모전 2027 (개발 트랙) 출품작**
+> - **공개 배포 URL**: **https://moveday-five.vercel.app**
 > - 모든 AI 추천 언급·순위·출처 데이터의 출처: **[GenRank.com](https://www.genrank.com/ko-kr)** (GenRank.com API v2)
 
 ---
