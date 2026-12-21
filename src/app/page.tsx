@@ -1,8 +1,15 @@
 import React from "react";
+import type { Metadata } from "next";
 import { AppShell } from "@/components/AppShell";
 import { SettlementWorkbench } from "@/components/SettlementWorkbench";
 import { getNeighborhoodSettlementBundle } from "@/lib/genrank";
 import { DEFAULT_REGION_SLUG, parseProfileFromSearchParams } from "@/lib/url-state";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

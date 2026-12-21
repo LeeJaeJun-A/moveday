@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { domainToUnicode } from "node:url";
+import { unstable_cache } from "next/cache";
+import regionsSeed from "./regions-seed.json";
 import {
   ESSENTIAL_CATEGORIES,
   MODEL_SHORT_INFO,
@@ -138,12 +140,108 @@ let cachedWeekState: {
   nationalWeek: null,
 };
 
+async function performDirectGenRankFetch<T>(
+  apiPath: string,
+  etag: string | null = null,
+  fallbackData?: T,
+  fallbackStaleHeader: string | null = null
+): Promise<{ data: T; staleHeader: string | null; etag: string | null; weekStart: string | null }> {
+  const apiKey = process.env.GENRANK_API_KEY?.trim();
+  if (!apiKey) {
+    throw new GenRankError(
+      "서버 환경변수(GENRANK_API_KEY)가 설정되지 않았습니다.",
+      401,
+      "MISSING_API_KEY"
+    );
+  }
+
+  return await withConcurrencySlot(async () => {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: "application/json",
+    };
+    if (etag && fallbackData !== undefined) {
+      headers["If-None-Match"] = etag;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+
+    try {
+      const res = await fetch(`${GENRANK_BASE_URL}${apiPath}`, {
+        method: "GET",
+        headers,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      if (res.status === 304 && fallbackData !== undefined) {
+        return {
+          data: fallbackData,
+          staleHeader: fallbackStaleHeader,
+          etag,
+          weekStart: null,
+        };
+      }
+
+      if (!res.ok) {
+        const retryHeader = res.headers.get("retry-after");
+        const retrySec = retryHeader ? Number.parseInt(retryHeader, 10) : null;
+        let errBody: { error?: string; code?: string } = {};
+        try {
+          errBody = (await res.json()) as { error?: string; code?: string };
+        } catch {
+          // Non-JSON error body
+        }
+
+        throw new GenRankError(
+          errBody.error || `GenRank API 응답 오류 (${res.status})`,
+          res.status,
+          errBody.code || `HTTP_${res.status}`,
+          Number.isFinite(retrySec) ? retrySec : null
+        );
+      }
+
+      const data = (await res.json()) as T;
+      const nextEtag = res.headers.get("etag");
+      const staleHeader = res.headers.get("x-genrank-stale");
+
+      const anyData = data as Record<string, unknown>;
+      const meta = anyData?.meta as { week_start?: string | null } | undefined;
+      const weekStart =
+        (typeof anyData?.week_start === "string" ? anyData.week_start : null) ??
+        meta?.week_start ??
+        null;
+
+      return { data, staleHeader, etag: nextEtag, weekStart };
+    } catch (err) {
+      if (err instanceof GenRankError) throw err;
+      throw new GenRankError(
+        "GenRank.com API 서버 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
+        503,
+        "NETWORK_TIMEOUT"
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
+// Globally shared across all Vercel Serverless instances via Next.js Data Cache (6 hours)
+const fetchGenRankVercelDataCache = unstable_cache(
+  async (apiPath: string) => {
+    return await performDirectGenRankFetch<unknown>(apiPath);
+  },
+  ["moveday-genrank-v2-shared"],
+  { revalidate: 21_600 }
+);
+
 async function fetchGenRankRaw<T>(
   apiPath: string,
   options: { ttlMs?: number; expectedWeek?: string | null } = {}
 ): Promise<{ data: T; staleHeader: string | null }> {
   const apiKey = process.env.GENRANK_API_KEY?.trim();
-  const defaultTtlMs = isSundayKst() ? 6 * 60 * 60 * 1000 : 2 * 60 * 60 * 1000;
+  const defaultTtlMs = isSundayKst() ? 12 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
   const ttlMs = options.ttlMs ?? defaultTtlMs;
 
   let existing = memoryCache.get(apiPath) as CachedRecord<T> | undefined;
@@ -168,7 +266,10 @@ async function fetchGenRankRaw<T>(
       return { data: existing.data, staleHeader: existing.staleHeader };
     }
     if (!apiKey) {
-      return { data: existing.data, staleHeader: existing.staleHeader ?? new Date(existing.cachedAt).toISOString() };
+      return {
+        data: existing.data,
+        staleHeader: existing.staleHeader ?? new Date(existing.cachedAt).toISOString(),
+      };
     }
   }
 
@@ -185,83 +286,25 @@ async function fetchGenRankRaw<T>(
     return (await inflight) as { data: T; staleHeader: string | null };
   }
 
-  const task = withConcurrencySlot(async () => {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: "application/json",
-    };
-    if (existing?.etag) {
-      headers["If-None-Match"] = existing.etag;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12_000);
-
+  const task = (async () => {
     try {
-      const res = await fetch(`${GENRANK_BASE_URL}${apiPath}`, {
-        method: "GET",
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-      });
-
-      if (res.status === 304 && existing) {
-        const refreshed: CachedRecord<T> = {
-          ...existing,
-          cachedAt: Date.now(),
-        };
-        memoryCache.set(apiPath, refreshed);
-        writeDiskCache(apiPath, refreshed);
-        return { data: refreshed.data, staleHeader: refreshed.staleHeader };
-      }
-
-      if (!res.ok) {
-        const retryHeader = res.headers.get("retry-after");
-        const retrySec = retryHeader ? Number.parseInt(retryHeader, 10) : null;
-        let errBody: { error?: string; code?: string } = {};
-        try {
-          errBody = (await res.json()) as { error?: string; code?: string };
-        } catch {
-          // Non-JSON error body
-        }
-
-        if (existing && (res.status === 429 || res.status >= 500)) {
-          return {
-            data: existing.data,
-            staleHeader: existing.staleHeader ?? new Date(existing.cachedAt).toISOString(),
-          };
-        }
-
-        throw new GenRankError(
-          errBody.error || `GenRank API 응답 오류 (${res.status})`,
-          res.status,
-          errBody.code || `HTTP_${res.status}`,
-          Number.isFinite(retrySec) ? retrySec : null
-        );
-      }
-
-      const data = (await res.json()) as T;
-      const etag = res.headers.get("etag");
-      const staleHeader = res.headers.get("x-genrank-stale");
-
-      const anyData = data as Record<string, unknown>;
-      const meta = anyData?.meta as { week_start?: string | null } | undefined;
-      const weekStart =
-        (typeof anyData?.week_start === "string" ? anyData.week_start : null) ??
-        meta?.week_start ??
-        null;
+      const shared = (await fetchGenRankVercelDataCache(apiPath)) as {
+        data: T;
+        staleHeader: string | null;
+        etag: string | null;
+        weekStart: string | null;
+      };
 
       const record: CachedRecord<T> = {
-        etag,
+        etag: shared.etag,
         cachedAt: Date.now(),
-        weekStart,
-        staleHeader,
-        data,
+        weekStart: shared.weekStart,
+        staleHeader: shared.staleHeader,
+        data: shared.data,
       };
       memoryCache.set(apiPath, record);
       writeDiskCache(apiPath, record);
-
-      return { data, staleHeader };
+      return { data: shared.data, staleHeader: shared.staleHeader };
     } catch (err) {
       if (existing) {
         return {
@@ -269,16 +312,9 @@ async function fetchGenRankRaw<T>(
           staleHeader: existing.staleHeader ?? new Date(existing.cachedAt).toISOString(),
         };
       }
-      if (err instanceof GenRankError) throw err;
-      throw new GenRankError(
-        "GenRank.com API 서버 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
-        503,
-        "NETWORK_TIMEOUT"
-      );
-    } finally {
-      clearTimeout(timer);
+      throw err;
     }
-  });
+  })();
 
   inflightMap.set(apiPath, task);
   try {
@@ -413,19 +449,25 @@ export async function getActiveRegions(): Promise<{
   regions: RegionOption[];
   allById: Map<string, GenRankRegion>;
 }> {
-  const weeks = await getLatestCompletedWeeks();
-  const { data } = await fetchGenRankRaw<GenRankRegionsResponse>("/regions?language=ko", {
-    ttlMs: 12 * 60 * 60 * 1000,
-    expectedWeek: weeks.regionalWeek,
-  });
+  let rawRegions: GenRankRegion[];
+  try {
+    const weeks = await getLatestCompletedWeeks();
+    const { data } = await fetchGenRankRaw<GenRankRegionsResponse>("/regions?language=ko", {
+      ttlMs: 12 * 60 * 60 * 1000,
+      expectedWeek: weeks.regionalWeek,
+    });
+    rawRegions = data.regions;
+  } catch {
+    rawRegions = regionsSeed.regions as GenRankRegion[];
+  }
 
   const allById = new Map<string, GenRankRegion>();
-  for (const r of data.regions) {
+  for (const r of rawRegions) {
     allById.set(r.id, r);
   }
 
   const active: RegionOption[] = [];
-  for (const r of data.regions) {
+  for (const r of rawRegions) {
     const publishedKeys = (r.leaves ?? []).filter((l) => l.published).map((l) => l.key);
     const measuredKeys = (r.leaves ?? []).map((l) => l.key);
     if (publishedKeys.length === 0) continue;

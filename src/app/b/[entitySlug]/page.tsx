@@ -280,6 +280,7 @@ export default async function BrandDetailPage({ params }: BrandPageProps) {
                         <td>
                           <Link
                             href={`/b/${encodeURIComponent(peer.slug)}`}
+                            prefetch={false}
                             className="place-name-link"
                           >
                             {peer.name}

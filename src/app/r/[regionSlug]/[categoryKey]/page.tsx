@@ -165,6 +165,7 @@ export default async function CategoryDeepDivePage({
                       <td className="place-name-cell">
                         <Link
                           href={`/b/${encodeURIComponent(place.slug)}`}
+                          prefetch={false}
                           className="place-name-link"
                         >
                           {place.name}
@@ -287,6 +288,7 @@ export default async function CategoryDeepDivePage({
                       <td style={{ fontWeight: 700 }}>
                         <Link
                           href={`/b/${encodeURIComponent(row.slug)}`}
+                          prefetch={false}
                           className="place-name-link"
                         >
                           {row.name}
@@ -359,6 +361,7 @@ export default async function CategoryDeepDivePage({
                       <Link
                         key={`${e.slug}-${e.rank}`}
                         href={`/b/${encodeURIComponent(e.slug)}`}
+                        prefetch={false}
                         className="tag-badge inline-link"
                       >
                         {e.rank}위 {e.name}

@@ -472,6 +472,7 @@ export function SettlementWorkbench({
                         <div className="sheet-meta-links no-print">
                           <Link
                             href={`/r/${selectedRegion.slug}/${pack.spec.key}`}
+                            prefetch={false}
                             className="inline-link"
                           >
                             6개 AI 답변 원문·추이 보기
@@ -534,6 +535,7 @@ export function SettlementWorkbench({
                                       <div>
                                         <Link
                                           href={`/b/${encodeURIComponent(place.slug)}`}
+                                          prefetch={false}
                                           className="place-name-link"
                                         >
                                           {place.name}
@@ -767,6 +769,7 @@ export function SettlementWorkbench({
                   <Link
                     key={spec.key}
                     href={`/r/${selectedRegion.slug}/${spec.key}`}
+                    prefetch={false}
                     className="btn-quiet"
                   >
                     {spec.labelKo} ({spec.shortRoleKo})
@@ -1038,6 +1041,7 @@ export function SettlementWorkbench({
                   <Link
                     key={r.slug}
                     href={`/r/${r.slug}`}
+                    prefetch={false}
                     className={`region-link-item ${
                       r.slug === selectedRegion.slug ? "is-current" : ""
                     }`}
