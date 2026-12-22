@@ -17,3 +17,13 @@ export function describeQuestion(pack: SettlementCategoryPack): string {
     ? `AI에게 “${pack.questionText}”라고 물었어요`
     : "전국에서 많이 추천받은 업체예요";
 }
+
+// 추천한 AI 이름을 짧게 이어 보여준다. 이번 주 추천이 있으면 이번 주 기준, 없으면 최근 4주 기준.
+export function listMentioningAis(place: EvaluatedPlace): string | null {
+  const cells =
+    place.modelsThisWeekCount !== null && place.modelsThisWeekCount > 0
+      ? place.modelCells.filter((c) => c.rankThisWeek !== null)
+      : place.modelCells.filter((c) => c.mentions4w > 0);
+  const labels = Array.from(new Set(cells.map((c) => c.shortLabel)));
+  return labels.length > 0 ? labels.join(" · ") : null;
+}

@@ -204,6 +204,17 @@ export function SettlementWorkbench({
     showToast(removing ? `${place.name}, 뺐어요` : `${place.name}, 담았어요`);
   }
 
+  function fillTopPicks() {
+    const next: Record<string, string> = {};
+    for (const pack of packs) {
+      if (pack.places[0]) next[pack.spec.key] = pack.places[0].slug;
+    }
+    if (Object.keys(next).length === 0) return;
+    setPickSlugs(next);
+    window.history.replaceState(null, "", pathFor(profile, next));
+    showToast("업종별로 추천이 많은 곳을 먼저 담았어요");
+  }
+
   function toggleTask(id: string) {
     const next = { ...checked, [id]: !checked[id] };
     setChecked(next);
@@ -402,6 +413,7 @@ export function SettlementWorkbench({
           onCopySummary={copySummary}
           onCopyLink={() => void copy(shareUrl(), "링크를 복사했어요")}
           onDownloadIcs={downloadIcs}
+          onFillTopPicks={packs.some((p) => p.places.length > 0) ? fillTopPicks : undefined}
         />
       </div>
 
