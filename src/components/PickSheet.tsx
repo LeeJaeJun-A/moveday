@@ -22,6 +22,7 @@ interface PickSheetProps {
   onCopySummary: () => void;
   onCopyLink: () => void;
   onDownloadIcs: () => void;
+  onFillTopPicks?: () => void;
 }
 
 export function PickSheet({
@@ -34,6 +35,7 @@ export function PickSheet({
   onCopySummary,
   onCopyLink,
   onDownloadIcs,
+  onFillTopPicks,
 }: PickSheetProps) {
   return (
     <aside id="picks" className="picks block no-print" aria-label="담은 곳">
@@ -43,9 +45,21 @@ export function PickSheet({
       </div>
 
       {picks.length === 0 ? (
-        <p className="picks-empty">
-          마음에 드는 곳에서 ‘담기’를 누르세요. 전화번호와 견적을 적어두고 가족에게 한 번에 보낼 수 있어요.
-        </p>
+        <>
+          <p className="picks-empty">
+            마음에 드는 곳에서 ‘담기’를 누르세요. 전화번호와 견적을 적어두고 가족에게 한 번에 보낼 수 있어요.
+          </p>
+          {onFillTopPicks ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ width: "100%", marginTop: "0.65rem" }}
+              onClick={onFillTopPicks}
+            >
+              추천 많은 곳 먼저 담아보기
+            </button>
+          ) : null}
+        </>
       ) : (
         <ul className="pick-list">
           {picks.map((pick) => {

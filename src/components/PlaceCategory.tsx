@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { isBrokerPlatform } from "@/lib/categories";
-import { describeMentions, describeQuestion } from "@/lib/mentions";
+import { describeMentions, describeQuestion, listMentioningAis } from "@/lib/mentions";
 import type { EvaluatedPlace, SettlementCategoryPack } from "@/lib/types";
 import { IconCheck, IconExternal } from "./Icons";
 
@@ -50,6 +50,7 @@ export function PlaceCategory({
           {places.map((place, i) => {
             const picked = place.slug === pickedSlug;
             const excerpt = place.excerpts[0];
+            const aiNames = listMentioningAis(place);
             return (
               <li
                 key={place.id}
@@ -63,6 +64,7 @@ export function PlaceCategory({
                   <button type="button" className="mention" onClick={() => onInspect(place)}>
                     {describeMentions(place)}
                   </button>
+                  {aiNames ? <p className="excerpt">{aiNames}</p> : null}
                   {excerpt ? (
                     <p className="excerpt">
                       “{excerpt.snippet}” <cite>{excerpt.modelShortLabel}</cite>
