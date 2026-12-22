@@ -1,3 +1,5 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (crisp-slate) · scope: app · v2.0.0 */
+/* critique: plain Korean copy, 4-week moving cost calendar, clean list hierarchy over wide tables */
 @import "./tokens.css";
 
 *,
@@ -27,7 +29,13 @@ body {
   letter-spacing: -0.012em;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  scrollbar-color: var(--color-line-strong) var(--color-canvas);
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--color-panel-hover);
+  color: var(--color-ink);
 }
 
 h1,
@@ -197,6 +205,13 @@ input[type="checkbox"] {
   background-color: var(--color-accent-hover);
 }
 
+.btn-primary:active,
+.btn-secondary:active,
+.btn-picked:active,
+.more-btn:active {
+  transform: translateY(1px);
+}
+
 .icon-btn {
   width: 2.75rem;
   height: 2.75rem;
@@ -230,16 +245,17 @@ input[type="checkbox"] {
 .more-btn {
   width: 100%;
   min-height: 2.75rem;
-  border: 0;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-control);
-  background-color: var(--color-panel);
+  background-color: transparent;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-ink-2);
 }
 
 .more-btn:hover {
-  background-color: var(--color-panel-hover);
+  background-color: var(--color-panel);
+  border-color: var(--color-line-strong);
 }
 
 .control {
@@ -329,6 +345,7 @@ input[type="checkbox"] {
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
 }
 
 .cost-range {
@@ -413,12 +430,21 @@ input[type="checkbox"] {
   background-color: var(--color-accent);
 }
 
-.cal-day[aria-pressed="true"] span {
+.cal-day[aria-pressed="true"] span,
+.cal-day[aria-pressed="true"].is-son .cal-cost,
+.cal-day[aria-pressed="true"].is-sunday .cal-num {
   color: var(--color-accent-ink);
 }
 
 .cal-day:disabled {
-  opacity: 0.4;
+  background-color: var(--color-canvas);
+  color: var(--color-ink-subtle);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cal-day:disabled span {
+  color: var(--color-ink-subtle);
 }
 
 .cal-legend {
