@@ -223,19 +223,21 @@ export function CostPlanner({
 
       <div className="planner-result" aria-live="polite">
         <p className="cost-when">
-          {isPending ? "동네 정보를 불러오고 있어요" : `${formatDateKo(date.date)}, ${date.lunarLabel}`}
+          {isPending
+            ? "동네 정보를 불러오고 있어요"
+            : `${formatDateKo(date.date)}${date.isSonEomNeunNal ? ", 손없는날" : ""}`}
         </p>
         <p className="cost-figure tabular">약 {formatManwon(budget.totalMidKrw)}</p>
         <p className="cost-range tabular">
-          적으면 {formatManwon(budget.totalMinKrw)}, 많으면 {formatManwon(budget.totalMaxKrw)}
+          {formatManwon(budget.totalMinKrw)} ~ {formatManwon(budget.totalMaxKrw)}
         </p>
 
         {date.surchargeRate > 0 ? (
           <div className="cost-tip is-costly">
             <p>
-              {date.surchargeReasonKo} 더 비싸요.
+              {date.isSonEomNeunNal ? "손없는날이라" : "주말이라"} 평소보다 비싸요.
               {cheaper
-                ? ` ${formatDateKo(cheaper.date)}로 옮기면 약 ${formatManwon(cheaper.estimatedSavingKrw)} 아껴요.`
+                ? ` ${formatDateKo(cheaper.date)}로 바꾸면 약 ${formatManwon(cheaper.estimatedSavingKrw)} 아껴요.`
                 : ""}
             </p>
             {cheaper ? (
@@ -249,7 +251,7 @@ export function CostPlanner({
             ) : null}
           </div>
         ) : (
-          <p className="cost-tip">손없는날도 주말도 아니라 추가 요금이 없어요.</p>
+          <p className="cost-tip">추가 요금 없는 날이에요.</p>
         )}
       </div>
 
@@ -286,7 +288,7 @@ export function CostPlanner({
         </div>
         <p className="cal-legend">
           <span className="cal-swatch" aria-hidden="true" />
-          손없는날은 25%, 금·토요일은 12%, 일요일은 8% 비싸게 계산했어요.
+          손없는날 (이사가 몰려 비싼 날)
         </p>
       </div>
 
@@ -297,14 +299,11 @@ export function CostPlanner({
           aria-expanded={showItems}
           onClick={() => setShowItems((v) => !v)}
         >
-          {showItems ? "계산 내역 접기" : "어떻게 계산했나요?"}
+          {showItems ? "상세 내역 접기" : "상세 내역 보기"}
         </button>
         <div className="items-body">
           <CostItems budget={budget} showPlaceLinks />
-          <p className="fine-print">
-            어림잡은 금액이에요. 중개수수료는 빠져 있고, 짐 양에 따라 달라지니 꼭 방문 견적으로
-            확인하세요.
-          </p>
+          <p className="fine-print">중개수수료 제외 추정치예요. 방문 견적으로 확인하세요.</p>
         </div>
       </div>
     </section>

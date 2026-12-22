@@ -31,12 +31,11 @@ export function AppShell({ latestWeek, regionSlug, children }: AppShellProps) {
 
       <footer className="shell site-footer no-print">
         <p>
-          업체와 병원 정보의 출처는{" "}
+          업체·병원 추천 출처는{" "}
           <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener noreferrer">
             GenRank.com
           </a>
-          이에요{latestWeek ? ` (${latestWeek} 기준)` : ""}. AI가 얼마나 자주 추천했는지를 보여줄 뿐,
-          치료 실력이나 만족도 순위가 아니에요. 가기 전에 진료시간과 견적을 직접 확인하세요.
+          {latestWeek ? ` (${latestWeek} 기준)` : ""}이며, AI 언급 빈도일 뿐 실력·만족도 순위는 아니에요.
         </p>
         <div className="link-row">
           <a href="https://www.genrank.com/methodology?hl=ko" target="_blank" rel="noopener noreferrer">

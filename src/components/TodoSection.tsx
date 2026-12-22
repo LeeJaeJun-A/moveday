@@ -47,7 +47,6 @@ export function TodoSection({ tasks, checked, todayYmd, onToggle }: TodoSectionP
                   </span>
                   <span className="todo-title">{t.title}</span>
                 </label>
-                <p>{t.description}</p>
                 {t.actionLinks ? (
                   <div className="link-row">
                     {t.actionLinks.map((l) => (

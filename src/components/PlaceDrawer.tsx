@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { describeMentions } from "@/lib/mentions";
+import { isBrokerPlatform } from "@/lib/categories";
+import { describeMentions, describeQuestion } from "@/lib/mentions";
 import { Dialog } from "./Dialog";
 import { IconExternal } from "./Icons";
 import type { PickedPlace } from "./PickSheet";
@@ -20,7 +21,12 @@ export function PlaceDrawer({ target, isPicked, onPick, onClose }: PlaceDrawerPr
 
   return (
     <Dialog title={place.name} variant="drawer" onClose={onClose}>
-      <p>{describeMentions(place)}.</p>
+      <p>
+        {describeMentions(place)}. {describeQuestion(pack)}.
+      </p>
+      {isBrokerPlatform(place.name) ? (
+        <p className="fine-print">업체를 이어주는 플랫폼이에요. 실제로 오는 업체 이름을 확인하세요.</p>
+      ) : null}
 
       {place.excerpts.map((ex) => (
         <blockquote key={ex.modelShortLabel}>
@@ -41,7 +47,7 @@ export function PlaceDrawer({ target, isPicked, onPick, onClose }: PlaceDrawerPr
             <tr key={cell.modelId}>
               <td>{cell.modelName}</td>
               {hasWeekly ? (
-                <td>{cell.rankThisWeek !== null ? `${cell.rankThisWeek}번째로 추천` : "안 나옴"}</td>
+                <td>{cell.rankThisWeek !== null ? `${cell.rankThisWeek}번째 추천` : "안 나옴"}</td>
               ) : null}
               <td>
                 {cell.trials4w}번 중 {cell.mentions4w}번
@@ -50,6 +56,25 @@ export function PlaceDrawer({ target, isPicked, onPick, onClose }: PlaceDrawerPr
           ))}
         </tbody>
       </table>
+
+      {pack.citations.length > 0 ? (
+        <details>
+          <summary>AI가 참고한 글 {pack.citations.length}개</summary>
+          <ul className="citation-list">
+            {pack.citations.map((c) => (
+              <li key={c.url}>
+                <a href={c.url} target="_blank" rel="noopener noreferrer">
+                  {c.title}
+                </a>{" "}
+                <span>
+                  {c.domain}, {c.typeKo}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
       <p className="fine-print">AI가 자주 추천했다는 뜻이지, 실력이나 만족도 순위는 아니에요.</p>
 
       <div className="drawer-foot">

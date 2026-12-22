@@ -47,7 +47,7 @@ export function PickSheet({
       {picks.length === 0 ? (
         <>
           <p className="picks-empty">
-            마음에 드는 곳에서 ‘담기’를 누르세요. 전화번호와 견적을 적어두고 가족에게 한 번에 보낼 수 있어요.
+            마음에 드는 곳을 담아 전화번호와 견적을 적어두세요.
           </p>
           {onFillTopPicks ? (
             <button
@@ -108,21 +108,20 @@ export function PickSheet({
       <div className="pick-actions">
         <button type="button" className="btn-primary" onClick={onCopySummary}>
           <IconShare size={16} />
-          <span>카톡에 붙여넣을 내용 복사</span>
+          <span>카톡 공유용 복사</span>
         </button>
         <button type="button" className="btn-secondary" onClick={onCopyLink}>
           링크 복사
         </button>
         <button type="button" className="btn-secondary" onClick={onDownloadIcs}>
           <IconCalendar size={16} />
-          <span>캘린더에 넣기</span>
+          <span>캘린더 저장</span>
         </button>
         <button type="button" className="btn-secondary" onClick={() => window.print()}>
           <IconPrinter size={16} />
-          <span>냉장고에 붙일 한 장 인쇄</span>
+          <span>한 장 인쇄</span>
         </button>
       </div>
-      <p className="fine-print">전화번호와 메모, 할 일 체크는 이 브라우저에만 저장돼요.</p>
     </aside>
   );
 }

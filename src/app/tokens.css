@@ -1,6 +1,6 @@
 :root {
   /* Typography */
-  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --font-sans: "Wanted Sans Variable", "Wanted Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
   /* Crisp Daylight White & Trust Cobalt Blue Palette (WCAG AA >=4.5:1 verified) */
@@ -54,8 +54,8 @@
   --text-md: 1.08rem;
   --text-lg: 1.24rem;
   --text-xl: 1.48rem;
-  --text-2xl: 1.78rem;
-  --text-figure: 2.5rem;
+  --text-2xl: 1.72rem;
+  --text-figure: 2.6rem;
 
   /* Radii — clean modern product geometry */
   --radius-outer: 12px;

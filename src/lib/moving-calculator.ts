@@ -395,21 +395,23 @@ export function buildMovingTimeline(
       id: "d-30-quote",
       offsetDays: -30,
       whenLabel: "한 달 전",
-      title: "이삿짐센터 두세 곳에서 견적 받기",
+      title: moverPick ? `이삿짐센터 견적 받기 (${moverPick})` : "이삿짐센터 두세 곳 견적 받기",
       description: `${moverPick ? `${moverPick}부터 물어보세요. ` : ""}방문 견적을 받고, 사다리차와 추가 인건비가 포함인지 계약서에 적어달라고 하세요.`,
     },
     {
       id: "d-21-book",
       offsetDays: -21,
       whenLabel: "3주 전",
-      title: profile.moveInCleaning ? "이삿짐센터 계약, 입주청소 예약" : "이삿짐센터 계약",
+      title: profile.moveInCleaning
+        ? `이삿짐 계약, 입주청소 예약${cleanPick ? ` (${cleanPick})` : ""}`
+        : "이삿짐센터 계약",
       description: `${profile.moveInCleaning && cleanPick ? `입주청소는 ${cleanPick}에 물어보세요. ` : ""}양쪽 관리실에 엘리베이터 사용료${usesLadder ? "와 사다리차 댈 자리" : ""}도 미리 확인하세요.`,
     },
     {
       id: "d-7-telecom",
       offsetDays: -7,
       whenLabel: "1주 전",
-      title: "인터넷 옮기기, 안 쓰는 가구 버리기, 우편물 주소 바꾸기",
+      title: `인터넷 이전${ispPick ? `(${ispPick})` : ""}, 안 쓰는 가구 버리기, 우편물 주소 변경`,
       description: `${ispPick ? `인터넷은 ${ispPick}에 설치 날짜를 잡으세요. ` : "쓰던 인터넷은 이전 설치 날짜를 잡으세요. "}큰 가구는 구청에 대형폐기물로 신청하면 돼요.`,
       actionLinks: [
         {
@@ -461,7 +463,10 @@ export function buildMovingTimeline(
       id: "d-7-anchor",
       offsetDays: 7,
       whenLabel: "1주 뒤",
-      title: "담아둔 병원과 가게 진료·영업시간 확인하기",
+      title:
+        firstVisits.length > 0
+          ? `담아둔 곳 영업·진료시간 확인 (${firstVisits.slice(0, 2).join(", ")}${firstVisits.length > 2 ? " 외" : ""})`
+          : "담아둔 병원·가게 진료시간 확인하기",
       description:
         firstVisits.length > 0
           ? `${firstVisits.join(", ")}에 전화해 야간·주말에도 여는지 물어보세요.`

@@ -12,7 +12,7 @@ import {
   formatManwon,
   getTodayYmd,
 } from "@/lib/moving-calculator";
-import { withEun, withIeyo, withRo } from "@/lib/korean";
+import { withIeyo, withRo } from "@/lib/korean";
 import { distanceKmToTier, estimateRoadDistanceKm, findNearestRegion } from "@/lib/region-coords";
 import { buildProfileQueryString } from "@/lib/url-state";
 import type {
@@ -300,7 +300,6 @@ export function SettlementWorkbench({
     <>
       <header className="intro no-print">
         <h1>{withRo(selectedRegion.fullNameKo)} 이사하면 얼마나 들까요?</h1>
-        <p>날짜를 바꿔가며 비용을 비교하고, 새 동네 병원과 업체도 미리 골라두세요.</p>
       </header>
 
       <CostPlanner
@@ -320,12 +319,10 @@ export function SettlementWorkbench({
         <div>
           <section id="places" className="no-print" aria-label="업체와 병원">
             <div className="places-head">
-              <h2>{selectedRegion.nameKo}에서 AI가 많이 추천한 곳</h2>
+              <h2>{selectedRegion.nameKo} 추천 업체·병원</h2>
               <p>
-                네이버, 구글, ChatGPT, Claude, Gemini에 매주 물어본 결과예요. 실력 순위는 아니에요.
-                {narrowerLocality
-                  ? ` ${withEun(selectedRegion.nameKo)} ${narrowerLocality} 쪽을 기준으로 물었으니 집에서 얼마나 먼지 확인하세요.`
-                  : ""}
+                AI 6곳에 매주 물어본 결과예요
+                {narrowerLocality ? ` (${narrowerLocality} 기준)` : ""}.
               </p>
               <div className="household" role="group" aria-label="우리 집에 해당하는 것">
                 {(
@@ -369,9 +366,7 @@ export function SettlementWorkbench({
             {STAGES.map((s) => {
               const stagePacks = packs.filter((p) => p.spec.stage === s);
               return stagePacks.length === 0 ? null : (
-                <section key={s} className="stage" hidden={s !== stage}>
-                  <h2>{STAGE_LABELS[s].title}</h2>
-                  <p>{STAGE_LABELS[s].description}</p>
+                <section key={s} className="stage" hidden={s !== stage} aria-label={STAGE_LABELS[s].title}>
                   {stagePacks.map((pack) => (
                     <PlaceCategory
                       key={pack.spec.key}
