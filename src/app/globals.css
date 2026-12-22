@@ -572,8 +572,24 @@ input[type="checkbox"] {
 }
 
 /* 업체 */
+.cost-jump {
+  margin-left: 0.45rem;
+  color: var(--color-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 2px;
+}
+
+.cost-jump:hover {
+  text-decoration-color: currentColor;
+}
+
 .places-head {
-  margin-top: 2.25rem;
+  padding-top: 0.15rem;
+}
+
+#places + #todo {
+  margin-top: 2rem;
 }
 
 .places-head > p,

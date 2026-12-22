@@ -307,8 +307,6 @@ export function SettlementWorkbench({
 
       <div className="columns">
         <div>
-          <TodoSection tasks={tasks} checked={checked} todayYmd={todayYmd} onToggle={toggleTask} />
-
           <section id="places" className="no-print" aria-label="업체와 병원">
             <div className="places-head">
               <h2>{selectedRegion.nameKo}에서 AI가 많이 추천한 곳</h2>
@@ -390,6 +388,8 @@ export function SettlementWorkbench({
               </section>
             ) : null}
           </section>
+
+          <TodoSection tasks={tasks} checked={checked} todayYmd={todayYmd} onToggle={toggleTask} />
         </div>
 
         <PickSheet
