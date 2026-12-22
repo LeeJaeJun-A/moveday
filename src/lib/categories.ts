@@ -2,23 +2,64 @@ import type { EssentialCategorySpec, HouseholdProfile, SettlementStage } from ".
 
 export const STAGE_LABELS: Record<
   SettlementStage,
-  { title: string; timing: string; description: string }
+  { title: string; tab: string; description: string }
 > = {
   move_prep: {
-    title: "이사 계약과 입주 준비",
-    timing: "이사 2주 전 ~ 당일",
-    description: "견적 비교와 이전 설치 예약이 늦어지면 비용이 뛰는 업종입니다.",
+    title: "이사 준비",
+    tab: "이사 준비",
+    description: "늦게 알아볼수록 고를 곳이 줄고 비싸져요.",
   },
   health_anchor: {
-    title: "새 동네 1차 병원",
-    timing: "입주 직후 ~ 2주 내",
-    description: "아플 때 급히 포털 광고를 검색하지 않도록 미리 위치를 익혀둘 병원입니다.",
+    title: "미리 알아둘 동네 병원",
+    tab: "병원",
+    description: "아플 때 급하게 찾지 않게 한 곳씩 정해두세요.",
   },
   daily_anchor: {
-    title: "가구 맞춤 생활·차량·반려 인프라",
-    timing: "입주 첫 달",
-    description: "가구원 구성(아이·반려동물·자차)에 맞춰 자주 찾게 되는 동네 단골 후보입니다.",
+    title: "자주 가게 될 곳",
+    tab: "생활",
+    description: "짐 정리가 끝나면 하나씩 가보세요.",
   },
+};
+
+// 실제 시공·방문은 다른 업체가 하는 중개 플랫폼
+const BROKER_PLATFORM_NAMES = new Set(["미소", "미소.kr", "숨고", "짐싸", "대리주부"]);
+
+export function isBrokerPlatform(name: string): boolean {
+  return BROKER_PLATFORM_NAMES.has(name.trim());
+}
+
+// AI 답변에서 업체로 잘못 뽑힌 예약·지도 서비스 이름
+const NON_BUSINESS_NAMES = new Set([
+  "네이버",
+  "네이버예약",
+  "네이버지도",
+  "네이버플레이스",
+  "카카오",
+  "카카오맵",
+  "카카오톡",
+  "카카오톡예약",
+  "카카오헤어샵",
+  "구글",
+  "구글맵",
+  "구글지도",
+  "당근",
+  "당근마켓",
+  "똑닥",
+  "굿닥",
+  "모두닥",
+  "강남언니",
+  "인스타그램",
+  "유튜브",
+]);
+
+export function isNonBusinessName(name: string): boolean {
+  return NON_BUSINESS_NAMES.has(name.replace(/\s+/g, ""));
+}
+
+export const PRODUCT_PARENT_COMPANY: Record<string, string> = {
+  "KT 지니 TV": "KT",
+  "U+tv": "LG유플러스",
+  "B tv": "SK브로드밴드",
 };
 
 export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
@@ -26,17 +67,17 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-logistics-moving",
     labelKo: "이삿짐센터",
-    shortRoleKo: "방문·비대면 이사 견적 비교",
-    checkTimingKo: "D-14 견적 확정",
+    shortRoleKo: "두세 곳 견적을 받아 비교하세요",
+    checkTimingKo: "이사 3~4주 전",
     stage: "move_prep",
     condition: "always",
     defaultIncluded: true,
   },
   {
     key: "services-home-cleaning",
-    labelKo: "입주·거주 청소업체",
-    shortRoleKo: "짐 들어오기 전 공실·거주 청소",
-    checkTimingKo: "D-10 예약",
+    labelKo: "입주청소",
+    shortRoleKo: "짐이 들어오기 전날까지 끝내는 게 좋아요",
+    checkTimingKo: "이사 3주 전",
     stage: "move_prep",
     condition: "always",
     defaultIncluded: true,
@@ -44,8 +85,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-telecom-internet",
     labelKo: "인터넷·IPTV",
-    shortRoleKo: "이전 설치 시간대 선점 또는 신규 약정",
-    checkTimingKo: "D-7 설치 시간 예약",
+    shortRoleKo: "쓰던 인터넷이 있으면 이전 설치부터 알아보세요",
+    checkTimingKo: "이사 1주 전",
     stage: "move_prep",
     condition: "always",
     defaultIncluded: true,
@@ -54,7 +95,7 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-realestate-agents",
     labelKo: "부동산 중개업소",
-    shortRoleKo: "잔금·시설물 상태 확인 및 동네 시세 파악",
+    shortRoleKo: "집 상태와 동네 시세를 물어보세요",
     checkTimingKo: "계약 ~ 잔금일",
     stage: "move_prep",
     condition: "always",
@@ -63,7 +104,7 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-legal-scriveners",
     labelKo: "법무사",
-    shortRoleKo: "소유권 이전 등기·전세권 설정 상담",
+    shortRoleKo: "집을 사거나 전세권을 설정할 때 필요해요",
     checkTimingKo: "잔금 1주 전",
     stage: "move_prep",
     condition: "always",
@@ -72,8 +113,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-home-remodeling",
     labelKo: "인테리어·부분 시공",
-    shortRoleKo: "도배·장판·조명 등 입주 전 부분 수리",
-    checkTimingKo: "D-14 실측",
+    shortRoleKo: "도배·장판·조명은 짐 들어오기 전에 하세요",
+    checkTimingKo: "이사 3~4주 전",
     stage: "move_prep",
     condition: "always",
     defaultIncluded: false,
@@ -83,8 +124,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-dental",
     labelKo: "치과",
-    shortRoleKo: "정기 검진·스케일링 및 보존 치료",
-    checkTimingKo: "입주 첫 달 확인",
+    shortRoleKo: "검진이나 스케일링 받으면서 정해두면 편해요",
+    checkTimingKo: "이사 첫 달",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: true,
@@ -92,8 +133,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-orthopedics",
     labelKo: "정형외과",
-    shortRoleKo: "이사 직후 허리·손목·관절 통증 및 물리치료",
-    checkTimingKo: "입주 직후 위치 파악",
+    shortRoleKo: "이사하고 허리나 손목이 아플 때 찾게 돼요",
+    checkTimingKo: "이사 직후",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: true,
@@ -101,8 +142,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-ent",
     labelKo: "이비인후과",
-    shortRoleKo: "감기·비염·환절기 동네 1차 진료",
-    checkTimingKo: "입주 직후 위치 파악",
+    shortRoleKo: "감기나 비염으로 가장 자주 가는 곳이에요",
+    checkTimingKo: "이사 직후",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: true,
@@ -110,8 +151,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-pediatrics",
     labelKo: "소아청소년과",
-    shortRoleKo: "주말·야간 발열 대비 아이 단골 병원",
-    checkTimingKo: "이사 전 필수 확인",
+    shortRoleKo: "밤이나 주말에 여는지 꼭 확인하세요",
+    checkTimingKo: "이사 전",
     stage: "health_anchor",
     condition: "hasKids",
     defaultIncluded: true,
@@ -119,8 +160,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-dermatology",
     labelKo: "피부과",
-    shortRoleKo: "피부 트러블·알레르기 진료",
-    checkTimingKo: "필요 시 방문",
+    shortRoleKo: "피부 트러블이나 알레르기가 있을 때",
+    checkTimingKo: "필요할 때",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: false,
@@ -128,8 +169,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-oriental",
     labelKo: "한의원",
-    shortRoleKo: "침·추나·근육통 치료",
-    checkTimingKo: "필요 시 방문",
+    shortRoleKo: "침이나 추나 치료를 받을 때",
+    checkTimingKo: "필요할 때",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: false,
@@ -137,8 +178,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-ophthalmology",
     labelKo: "안과",
-    shortRoleKo: "안구건조·결막염·시력 검진",
-    checkTimingKo: "필요 시 방문",
+    shortRoleKo: "안구건조나 결막염, 시력 검사",
+    checkTimingKo: "필요할 때",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: false,
@@ -146,8 +187,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-health-checkup",
     labelKo: "건강검진센터",
-    shortRoleKo: "국가·종합 건강검진 지정 기관",
-    checkTimingKo: "연내 예약",
+    shortRoleKo: "연말에는 예약이 몰려요",
+    checkTimingKo: "올해 안에",
     stage: "health_anchor",
     condition: "always",
     defaultIncluded: false,
@@ -157,8 +198,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-pets-vets",
     labelKo: "동물병원",
-    shortRoleKo: "반려동물 응급 진료 및 정기 예방접종",
-    checkTimingKo: "이사 직후 필수 확인",
+    shortRoleKo: "밤에도 진료하는지 미리 물어보세요",
+    checkTimingKo: "이사 직후",
     stage: "daily_anchor",
     condition: "hasPets",
     defaultIncluded: true,
@@ -166,8 +207,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-pets-grooming",
     labelKo: "반려동물 미용",
-    shortRoleKo: "위생 미용·목욕 예약",
-    checkTimingKo: "입주 첫 달",
+    shortRoleKo: "미용과 목욕을 맡길 곳",
+    checkTimingKo: "이사 첫 달",
     stage: "daily_anchor",
     condition: "hasPets",
     defaultIncluded: false,
@@ -175,8 +216,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-auto-repair",
     labelKo: "자동차 정비소",
-    shortRoleKo: "엔진오일·브레이크·경정비 점검",
-    checkTimingKo: "입주 첫 달",
+    shortRoleKo: "엔진오일 갈 때 들러볼 곳",
+    checkTimingKo: "이사 첫 달",
     stage: "daily_anchor",
     condition: "hasCar",
     defaultIncluded: true,
@@ -184,8 +225,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-auto-tires",
     labelKo: "타이어 전문점",
-    shortRoleKo: "공기압·위치 교환 및 타이어 교체",
-    checkTimingKo: "계절 전환기",
+    shortRoleKo: "타이어를 갈거나 공기압을 볼 때",
+    checkTimingKo: "계절 바뀔 때",
     stage: "daily_anchor",
     condition: "hasCar",
     defaultIncluded: false,
@@ -193,8 +234,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-care-childcare",
     labelKo: "어린이집·아이돌봄",
-    shortRoleKo: "전입 후 보육·돌봄 기관 탐색",
-    checkTimingKo: "이사 전 대기 확인",
+    shortRoleKo: "대기가 길 수 있으니 이사 전에 신청하세요",
+    checkTimingKo: "이사 전",
     stage: "daily_anchor",
     condition: "hasKids",
     defaultIncluded: false,
@@ -202,8 +243,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-education-english",
     labelKo: "영어학원",
-    shortRoleKo: "새 동네 학원가 레벨테스트·상담",
-    checkTimingKo: "전학·입주 전후",
+    shortRoleKo: "레벨테스트와 상담부터 받아보세요",
+    checkTimingKo: "이사 전후",
     stage: "daily_anchor",
     condition: "hasKids",
     defaultIncluded: false,
@@ -211,8 +252,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-beauty-hair",
     labelKo: "미용실",
-    shortRoleKo: "실패 확률 줄이는 동네 헤어샵",
-    checkTimingKo: "입주 첫 달",
+    shortRoleKo: "처음엔 커트만 맡겨보는 것도 방법이에요",
+    checkTimingKo: "이사 첫 달",
     stage: "daily_anchor",
     condition: "always",
     defaultIncluded: true,
@@ -220,8 +261,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "services-fitness-gyms",
     labelKo: "헬스장",
-    shortRoleKo: "출퇴근 동선 내 운동 시설",
-    checkTimingKo: "정착 후 등록",
+    shortRoleKo: "하루 이용권으로 먼저 가보세요",
+    checkTimingKo: "이사 첫 달",
     stage: "daily_anchor",
     condition: "always",
     defaultIncluded: true,
@@ -229,8 +270,8 @@ export const ESSENTIAL_CATEGORIES: EssentialCategorySpec[] = [
   {
     key: "places-cafes",
     labelKo: "동네 카페·베이커리",
-    shortRoleKo: "주말 산책·작업용 단골 카페",
-    checkTimingKo: "입주 첫 주말",
+    shortRoleKo: "주말에 걸어서 가볼 만한 곳",
+    checkTimingKo: "이사 첫 주말",
     stage: "daily_anchor",
     condition: "always",
     defaultIncluded: false,
@@ -344,13 +385,25 @@ export function formatModelShortLabel(modelId: string): string {
 }
 
 export const SOURCE_TYPE_KO: Record<string, string> = {
-  public: "공공·심평원·협회",
-  directory: "지도·당근·전문앱",
-  media: "언론·전문매체",
-  reference: "백과·레퍼런스",
-  community: "지역·생활 커뮤니티",
-  portal: "포털 문서",
+  public: "공공기관·협회",
+  directory: "지도·후기 앱",
+  media: "언론",
+  reference: "백과",
+  community: "커뮤니티",
+  portal: "포털",
   social: "블로그·SNS",
   shopping: "쇼핑몰",
-  other: "개별 홈페이지·기타",
+  other: "홈페이지·기타",
 };
+
+// 원본은 네이버 블로그·티스토리·브런치를 'portal'로 분류한다. 광고성 글 비중이 가려지지 않게 블로그로 센다.
+export function classifySourceType(
+  type: string | null | undefined,
+  domain: string | null | undefined
+): string {
+  const host = (domain ?? "").toLowerCase();
+  if (/(^|\.)(blog|post)\.naver\.com$|(^|\.)tistory\.com$|(^|\.)brunch\.co\.kr$/.test(host)) {
+    return "social";
+  }
+  return type || "other";
+}

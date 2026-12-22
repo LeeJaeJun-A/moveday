@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { SettlementWorkbench } from "@/components/SettlementWorkbench";
 import { getActiveRegions, getNeighborhoodSettlementBundle } from "@/lib/genrank";
+import { withRo } from "@/lib/korean";
 import { parseProfileFromSearchParams } from "@/lib/url-state";
 
 interface RegionPageProps {
@@ -18,12 +19,12 @@ export async function generateMetadata({ params }: RegionPageProps): Promise<Met
 
   if (!region) {
     return {
-      title: "지역을 찾을 수 없음",
+      title: "없는 지역이에요",
     };
   }
 
-  const title = `${region.fullNameKo} 이사 정착표 — 병원·청소·정비소 6개 AI 교차 언급 및 이사 예산`;
-  const description = `${region.fullNameKo} 이사 전후 2주, 음력 손없는날 포장이사·입주청소 비용 계산과 치과·정형외과·동물병원·정비소 6개 AI 검색 교차 언급 후보 및 인용 출처를 대조합니다. (출처: GenRank.com)`;
+  const title = `${region.fullNameKo} 이사 비용 계산, 동네 병원·입주청소 추천`;
+  const description = `${withRo(region.fullNameKo)} 이사할 때 드는 비용을 날짜별로 비교하고, 손없는날을 피하면 얼마나 아끼는지 확인하세요. AI가 많이 추천한 병원, 입주청소, 정비소도 함께 볼 수 있어요. (출처: GenRank.com)`;
   const ogImg = `/r/${region.slug}/opengraph-image`;
 
   return {
@@ -65,8 +66,8 @@ export default async function RegionSettlementPage({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: `${bundle.selectedRegion.fullNameKo} 이사 정착 필수 업종 후보`,
-    description: `${bundle.selectedRegion.fullNameKo} 6개 AI 검색 교차 언급 기반 생활 인프라 목록 (출처: GenRank.com, 측정 주차 ${bundle.latestWeek ?? "최신"})`,
+    name: `${bundle.selectedRegion.fullNameKo} 에서 AI가 많이 추천한 곳`,
+    description: `${bundle.selectedRegion.fullNameKo}에서 이사 전후에 필요한 업체와 병원 목록 (출처: GenRank.com, ${bundle.latestWeek ?? "최신"} 기준)`,
     itemListElement: bundle.packs.slice(0, 10).map((pack, idx) => ({
       "@type": "ListItem",
       position: idx + 1,
@@ -76,11 +77,7 @@ export default async function RegionSettlementPage({
   };
 
   return (
-    <AppShell
-      latestWeek={bundle.latestWeek}
-      regionSlug={bundle.selectedRegion.slug}
-      regionName={bundle.selectedRegion.fullNameKo}
-    >
+    <AppShell latestWeek={bundle.latestWeek} regionSlug={bundle.selectedRegion.slug}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

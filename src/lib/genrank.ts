@@ -8,8 +8,12 @@ import regionsSeed from "./regions-seed.json";
 import {
   ESSENTIAL_CATEGORIES,
   MODEL_SHORT_INFO,
+  PRODUCT_PARENT_COMPANY,
   SOURCE_TYPE_KO,
+  classifySourceType,
+  formatModelShortLabel,
   getCategorySpecByKey,
+  isNonBusinessName,
   selectCategoriesForProfile,
 } from "./categories";
 import type {
@@ -540,10 +544,27 @@ export function cleanAiProse(raw: string | null): string {
     .replace(/https?:\/\/\S+/g, "")
     .replace(/^[|:\-\s]+$/gm, "")
     .replace(/\|/g, " ")
-    .replace(/[#*_`>~]/g, "")
+    .replace(/\\([~*_#>.\-[\]()])/g, "$1")
+    .replace(/ *\[\d+(?:, *\d+)*\]/g, "")
+    .replace(/~~/g, "")
+    .replace(/[#*_`>]/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function listedBusinesses(
+  entities: Array<{ slug: string; name: string; rank: number }> | null | undefined
+): Array<{ slug: string; name: string; rank: number }> {
+  return (entities ?? [])
+    .filter((e) => !isNonBusinessName(e.name))
+    .map((e) => ({ slug: e.slug, name: e.name, rank: e.rank }));
+}
+
+// 측정 질문의 첫 단어가 실제로 물어본 동네다. (예: 성동구 → "성수 치과 추천해 줘")
+function askedLocality(questionText: string, fallback: string): string {
+  const [first, ...rest] = questionText.trim().split(/\s+/);
+  return first && rest.length > 0 ? first : fallback;
 }
 
 export function formatReadableDomain(domain: string): string {
@@ -555,22 +576,40 @@ export function formatReadableDomain(domain: string): string {
   }
 }
 
-function extractAnswerSnippet(responseText: string | null, placeName: string): string | null {
+function tidySnippet(line: string): string {
+  return line
+    .replace(/[\u2190-\u21ff\u27a1\ufe0f]/g, " ")
+    .replace(/^\s*(?:[-•]|\d+\.)\s*/, "")
+    .replace(/^특징\s*[:.]\s*/, "")
+    .replace(/\s*\((?:[\w-]+\.)+[a-z]{2,}\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+// 한 업체를 설명하는 문장만 고른다. 여러 업체를 나열한 문장은 근거로 쓰기 어려워 건너뛴다.
+function extractAnswerSnippet(
+  responseText: string | null,
+  placeName: string,
+  otherNames: string[]
+): string | null {
   if (!responseText) return null;
-  const cleaned = cleanAiProse(responseText);
-  const cleanName = placeName.replace(/\s+/g, "");
-  const lines = cleaned
+  const compact = (v: string) => v.replace(/\s+/g, "");
+  const cleanName = compact(placeName);
+  const lines = cleanAiProse(responseText)
     .split(/\n+/)
-    .map((l) => l.trim())
-    .filter((l) => l.length >= 14);
+    .map(tidySnippet)
+    .filter((l) => l.length > 0);
 
   for (let i = 0; i < lines.length; i++) {
-    const lineCompact = lines[i].replace(/\s+/g, "");
-    if (lineCompact.includes(cleanName) || lines[i].includes(placeName.split(" ")[0])) {
-      const combined =
-        lines[i].length < 45 && lines[i + 1] ? `${lines[i]} — ${lines[i + 1]}` : lines[i];
-      return combined.length > 135 ? `${combined.slice(0, 133)}…` : combined;
-    }
+    const lineCompact = compact(lines[i]);
+    if (!lineCompact.includes(cleanName)) continue;
+    if (otherNames.some((n) => lineCompact.includes(compact(n)))) continue;
+
+    const isHeading = lines[i].length < 45;
+    const text = isHeading && lines[i + 1] ? lines[i + 1] : lines[i];
+    if (text.length < 14 || /genrank/i.test(text)) continue;
+    if (compact(text) === cleanName) continue;
+    return text.length > 135 ? `${text.slice(0, 133)}…` : text;
   }
   return null;
 }
@@ -578,13 +617,11 @@ function extractAnswerSnippet(responseText: string | null, placeName: string): s
 function buildSourceBreakdown(citations: CitationItem[]): {
   sourceBreakdown: SourceTypeBreakdown[];
   promotionalSharePercent: number;
-  publicAndDirectorySharePercent: number;
 } {
   if (citations.length === 0) {
     return {
       sourceBreakdown: [],
       promotionalSharePercent: 0,
-      publicAndDirectorySharePercent: 0,
     };
   }
 
@@ -605,16 +642,9 @@ function buildSourceBreakdown(citations: CitationItem[]): {
     .sort((a, b) => b.count - a.count);
 
   const promoCount = (counts.get("social") ?? 0) + (counts.get("shopping") ?? 0);
-  const pubDirCount =
-    (counts.get("public") ?? 0) +
-    (counts.get("directory") ?? 0) +
-    (counts.get("media") ?? 0) +
-    (counts.get("reference") ?? 0);
-
   return {
     sourceBreakdown,
     promotionalSharePercent: Math.round((promoCount / total) * 100),
-    publicAndDirectorySharePercent: Math.round((pubDirCount / total) * 100),
   };
 }
 
@@ -674,7 +704,13 @@ async function fetchRegionalQuestionPack(
         thisWeekRank.set(key, ent.rank);
       }
 
-      const snippet = extractAnswerSnippet(resp.response_text, ent.name);
+      const snippet = extractAnswerSnippet(
+        resp.response_text,
+        ent.name,
+        (resp.entities ?? [])
+          .filter((o) => o.id !== ent.id && !ent.name.includes(o.name))
+          .map((o) => o.name)
+      );
       if (snippet) {
         const list = entitySnippets.get(ent.id) ?? [];
         if (list.length < 3 && !list.some((s) => s.modelShortLabel === mInfo.shortLabel)) {
@@ -687,7 +723,7 @@ async function fetchRegionalQuestionPack(
     for (const cit of resp.citations ?? []) {
       if (!cit.url || !cit.domain) continue;
       if (!dedupCitations.has(cit.url)) {
-        const rawType = cit.type || "other";
+        const rawType = classifySourceType(cit.type, cit.domain);
         const readableDom = formatReadableDomain(cit.domain);
         dedupCitations.set(cit.url, {
           url: cit.url,
@@ -713,6 +749,7 @@ async function fetchRegionalQuestionPack(
   const places: EvaluatedPlace[] = [];
 
   for (const ent of entityNameMap.values()) {
+    if (isNonBusinessName(ent.name)) continue;
     const modelCells: ModelSurfaceCell[] = [];
     let modelsThisWeekCount = 0;
     let activeModels4wCount = 0;
@@ -794,9 +831,8 @@ async function fetchRegionalQuestionPack(
   }
 
   places.sort((a, b) => {
-    if (b.modelsThisWeekCount !== a.modelsThisWeekCount) {
-      return b.modelsThisWeekCount - a.modelsThisWeekCount;
-    }
+    const weekDiff = (b.modelsThisWeekCount ?? 0) - (a.modelsThisWeekCount ?? 0);
+    if (weekDiff !== 0) return weekDiff;
     if (Number(b.crossGroupVerified) !== Number(a.crossGroupVerified)) {
       return Number(b.crossGroupVerified) - Number(a.crossGroupVerified);
     }
@@ -810,15 +846,14 @@ async function fetchRegionalQuestionPack(
 
   const citations = [...dedupCitations.values()];
   const breakdown = buildSourceBreakdown(citations);
+  const locality = askedLocality(data.question.text, targetRegion.nameKo);
 
   return {
     spec,
     status: places.length > 0 ? "ok" : "empty",
     scope: scopeType,
-    scopeLabel:
-      scopeType === "regional"
-        ? `${targetRegion.nameKo} 동네 지수`
-        : `${targetRegion.nameKo} 광역 지수`,
+    scopeLabel: targetRegion.fullNameKo.includes(locality) ? locality : `${locality} 근처`,
+    askedLocality: locality,
     regionNameUsed: targetRegion.fullNameKo,
     questionText: data.question.text,
     questionSlug: data.question.slug,
@@ -834,7 +869,6 @@ async function fetchRegionalQuestionPack(
     citations: citations.slice(0, 12),
     sourceBreakdown: breakdown.sourceBreakdown,
     promotionalSharePercent: breakdown.promotionalSharePercent,
-    publicAndDirectorySharePercent: breakdown.publicAndDirectorySharePercent,
   };
 }
 
@@ -869,7 +903,15 @@ async function fetchNationalCategoryPack(
     return oa - ob;
   });
 
-  const places: EvaluatedPlace[] = rankings.rankings.slice(0, 8).map((row) => {
+  const listedNames = new Set(rankings.rankings.map((row) => row.name));
+  const businessRows = rankings.rankings.filter((row) => {
+    if (isNonBusinessName(row.name)) return false;
+    // KT와 'KT 지니 TV'처럼 같은 회사의 상품이 따로 잡히면 회사만 남긴다.
+    const parent = PRODUCT_PARENT_COMPANY[row.name];
+    return !(parent && listedNames.has(parent));
+  });
+
+  const places: EvaluatedPlace[] = businessRows.slice(0, 8).map((row) => {
     const mRow = matrixById.get(row.id);
     const cellLookup = new Map((mRow?.cells ?? []).map((c) => [c.model_id, c]));
 
@@ -915,7 +957,7 @@ async function fetchNationalCategoryPack(
       genrankEntityUrl: `https://www.genrank.com/ko-kr/e/${encodeURIComponent(row.slug)}`,
       naverMapUrl: maps.naverMapUrl,
       kakaoMapUrl: maps.kakaoMapUrl,
-      modelsThisWeekCount: activeModels4wCount,
+      modelsThisWeekCount: null, // 전국 순위 API는 4주 누적만 제공한다
       activeModels4wCount,
       searchModelsCount,
       chatModelsCount,
@@ -930,10 +972,12 @@ async function fetchNationalCategoryPack(
       excerpts: [],
     };
   });
+  // 화면에 적는 추천 횟수와 순서가 어긋나 보이지 않게 같은 값으로 정렬한다
+  places.sort((x, y) => y.totalMentions4w - x.totalMentions4w);
 
   const citations: CitationItem[] = [];
   for (const dom of citData.domains ?? []) {
-    const rawType = dom.type || "other";
+    const rawType = classifySourceType(dom.type, dom.domain);
     const firstUrl = dom.urls?.[0];
     const readableDom = formatReadableDomain(dom.domain);
     citations.push({
@@ -954,9 +998,10 @@ async function fetchNationalCategoryPack(
     spec,
     status: places.length > 0 ? "ok" : "empty",
     scope: "national",
-    scopeLabel: "전국 브랜드 지수",
+    scopeLabel: "전국 업체",
+    askedLocality: null,
     regionNameUsed: "전국 공통 브랜드",
-    questionText: `${rankings.category.name_ko} 전국 주간 종합 순위`,
+    questionText: null,
     questionSlug: null,
     weekStart: rankings.week_start,
     fromWeek4w: matrix.window?.from_week ?? null,
@@ -970,7 +1015,6 @@ async function fetchNationalCategoryPack(
     citations: citations.slice(0, 10),
     sourceBreakdown: breakdown.sourceBreakdown,
     promotionalSharePercent: breakdown.promotionalSharePercent,
-    publicAndDirectorySharePercent: breakdown.publicAndDirectorySharePercent,
   };
 }
 
@@ -1026,7 +1070,8 @@ export async function resolveCategoryForRegion(
       spec,
       status: "error",
       scope: "regional",
-      scopeLabel: `${region.nameKo} 지수`,
+      scopeLabel: region.nameKo,
+      askedLocality: null,
       regionNameUsed: region.fullNameKo,
       questionText: null,
       questionSlug: null,
@@ -1042,7 +1087,6 @@ export async function resolveCategoryForRegion(
       citations: [],
       sourceBreakdown: [],
       promotionalSharePercent: 0,
-      publicAndDirectorySharePercent: 0,
       errorMessage: message,
     };
   }
@@ -1124,7 +1168,7 @@ export async function getCategoryDeepDiveBundle(
       key: categoryKey,
       labelKo: categoryKey,
       shortRoleKo: "동네 생활 업종 상세",
-      checkTimingKo: "입주 전후 확인",
+      checkTimingKo: "이사 전후",
       stage: "daily_anchor",
       condition: "always",
       defaultIncluded: false,
@@ -1180,18 +1224,14 @@ export async function getCategoryDeepDiveBundle(
           shortLabel: mInfo.shortLabel,
           group: mInfo.group,
           responseText: cleanAiProse(r.response_text) || null,
-          entities: (r.entities ?? []).map((e) => ({
-            slug: e.slug,
-            name: e.name,
-            rank: e.rank,
-          })),
+          entities: listedBusinesses(r.entities),
           citations: (r.citations ?? []).map((c) => {
             const readableDom = formatReadableDomain(c.domain);
             return {
               url: c.url,
               domain: readableDom,
               title: c.title?.trim() || readableDom,
-              typeKo: SOURCE_TYPE_KO[c.type || "other"] ?? SOURCE_TYPE_KO.other,
+              typeKo: SOURCE_TYPE_KO[classifySourceType(c.type, c.domain)] ?? SOURCE_TYPE_KO.other,
             };
           }),
         });
@@ -1202,6 +1242,10 @@ export async function getCategoryDeepDiveBundle(
           (MODEL_SHORT_INFO[b.modelId]?.order ?? 99)
       );
 
+      // 예전 모델 버전까지 세면 "7개 AI"처럼 넘치므로 지금 측정하는 AI 기준으로만 센다.
+      const currentAiLabels = new Set(
+        (qRes.data.models ?? []).map((m) => formatModelShortLabel(m.model_id))
+      );
       const weekSet = new Set<string>();
       for (const pt of histRes.data.points ?? []) {
         weekSet.add(pt.week_start);
@@ -1211,12 +1255,20 @@ export async function getCategoryDeepDiveBundle(
       for (const ent of pack.places.slice(0, 6)) {
         const weeklyMentions = historyWeeks.map((wk) => {
           const pts = (histRes.data.points ?? []).filter(
-            (p) => p.entity_id === ent.id && p.week_start === wk && p.mentioned
+            (p) =>
+              p.entity_id === ent.id &&
+              p.week_start === wk &&
+              p.mentioned &&
+              p.model_id !== null &&
+              currentAiLabels.has(formatModelShortLabel(p.model_id))
+          );
+          const mentioningAis = new Set(
+            pts.map((p) => formatModelShortLabel(p.model_id as string))
           );
           const ranks = pts.map((p) => p.rank).filter((rk): rk is number => rk !== null);
           return {
             weekStart: wk,
-            modelsMentioning: pts.length,
+            modelsMentioning: mentioningAis.size,
             bestRank: ranks.length > 0 ? Math.min(...ranks) : null,
           };
         });
@@ -1254,8 +1306,10 @@ export async function getEntityDetailBundle(
       ...data,
       sources: (data.sources ?? []).map((s) => ({
         ...s,
+        type: classifySourceType(s.type, s.domain),
         domain: formatReadableDomain(s.domain),
       })),
+      co_mentions: (data.co_mentions ?? []).filter((c) => !isNonBusinessName(c.name)),
     };
   } catch {
     return null;
@@ -1324,18 +1378,14 @@ export async function getQuestionDetailBundle(questionSlug: string): Promise<{
         shortLabel: mInfo.shortLabel,
         group: mInfo.group,
         responseText: cleanAiProse(r.response_text) || null,
-        entities: (r.entities ?? []).map((e) => ({
-          slug: e.slug,
-          name: e.name,
-          rank: e.rank,
-        })),
+        entities: listedBusinesses(r.entities),
         citations: (r.citations ?? []).map((c) => {
           const readableDom = formatReadableDomain(c.domain);
           return {
             url: c.url,
             domain: readableDom,
             title: c.title?.trim() || readableDom,
-            typeKo: SOURCE_TYPE_KO[c.type || "other"] ?? SOURCE_TYPE_KO.other,
+            typeKo: SOURCE_TYPE_KO[classifySourceType(c.type, c.domain)] ?? SOURCE_TYPE_KO.other,
           };
         }),
       };

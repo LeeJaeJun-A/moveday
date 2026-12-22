@@ -26,16 +26,6 @@ export function IconSearch({ size = 15, className }: IconProps) {
   );
 }
 
-export function IconLocate({ size = 15, className }: IconProps) {
-  return (
-    <svg {...baseProps(size)} className={className}>
-      <circle cx="12" cy="12" r="7" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-    </svg>
-  );
-}
-
 export function IconCheck({ size = 15, className }: IconProps) {
   return (
     <svg {...baseProps(size)} className={className}>
