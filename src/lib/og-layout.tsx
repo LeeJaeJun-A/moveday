@@ -21,13 +21,14 @@ export async function renderOgImage(params: {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#f5f6f8",
-          color: "#14181f",
-          padding: "72px 80px",
+          backgroundColor: "#fdfeff",
+          borderTop: "12px solid #1b56db",
+          color: "#101828",
+          padding: "64px 80px 68px",
           fontFamily: fonts.length > 0 ? "NotoSansKR" : "sans-serif",
         }}
       >
-        <div style={{ display: "flex", fontSize: 40, fontWeight: 700 }}>이사날</div>
+        <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: "#1647b8" }}>이사날</div>
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
           <div
             style={{
@@ -40,11 +41,11 @@ export async function renderOgImage(params: {
           >
             {title}
           </div>
-          <div style={{ display: "flex", fontSize: 32, color: "#2f3744", lineHeight: 1.4, wordBreak: "keep-all" }}>
+          <div style={{ display: "flex", fontSize: 32, color: "#263449", lineHeight: 1.4, wordBreak: "keep-all" }}>
             {description}
           </div>
         </div>
-        <div style={{ display: "flex", fontSize: 26, color: "#525c6b" }}>
+        <div style={{ display: "flex", fontSize: 26, color: "#4a5a73" }}>
           {`출처: GenRank.com${weekStart ? ` (${weekStart} 기준)` : ""}`}
         </div>
       </div>

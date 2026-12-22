@@ -3,41 +3,46 @@
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  /* Bespoke Graphite & Daylight Slate Palette (Non-stock, >=4.5:1 AA contrast) */
-  --color-canvas: #f5f6f8;
-  --color-surface: #fcfcfd;
-  --color-panel: #eef1f5;
-  --color-panel-hover: #e3e7ee;
+  /* Crisp Daylight White & Trust Cobalt Blue Palette (WCAG AA >=4.5:1 verified) */
+  --color-canvas: #eef3fb;
+  --color-surface: #fdfeff;
+  --color-panel: #e6eef9;
+  --color-panel-hover: #dae5f5;
 
-  --color-ink: #14181f;
-  --color-ink-2: #2f3744;
-  --color-ink-muted: #525c6b;
-  --color-ink-subtle: #626c7c;
+  --color-ink: #101828;
+  --color-ink-2: #263449;
+  --color-ink-muted: #4a5a73;
+  --color-ink-subtle: #5b6c85;
 
-  --color-line: #dfe4ec;
-  --color-line-strong: #c5cdd9;
+  --color-line: #dde4f0;
+  --color-line-strong: #bcc9de;
 
-  /* Primary Ink Action (Single filled button recipe) */
-  --color-accent: #14181f;
-  --color-accent-hover: #252c38;
-  --color-accent-ink: #f7f9fb;
-  --color-accent-soft: #eef1f6;
+  /* Trust Cobalt Blue Action & Selection Role */
+  --color-accent: #1b56db;
+  --color-accent-hover: #1444b3;
+  --color-accent-ink: #f8faff;
+  --color-accent-ink-muted: #dce7ff;
+  --color-accent-text: #1647b8;
+  --color-accent-soft: #edf3ff;
+  --color-accent-soft-hover: #dfeaff;
+  --color-accent-line: #b6cdfc;
 
-  /* Semantic State Tokens */
-  --color-verified: #066a4e;
-  --color-verified-soft: #eaf8f3;
-  --color-verified-line: #a2e8cf;
+  /* Semantic State Tokens: Savings Emerald, Surcharge Amber, Urgent Coral */
+  --color-verified: #076645;
+  --color-verified-soft: #eaf7f1;
+  --color-verified-line: #a7e1c6;
 
-  --color-caution: #9a4a08;
-  --color-caution-soft: #fef8e8;
-  --color-caution-line: #f7dc9c;
+  --color-caution: #994306;
+  --color-caution-soft: #fff6e8;
+  --color-caution-line: #f5cd8e;
 
-  --color-danger: #a8201a;
-  --color-danger-soft: #fdf0ef;
+  --color-danger: #c62828;
+  --color-danger-soft: #fef1f1;
 
-  --color-focus: #14181f;
-  --color-backdrop: rgba(20, 24, 31, 0.44);
-  --color-shadow: rgba(20, 24, 31, 0.14);
+  --color-focus: #1b56db;
+  --color-selection: #d8e6ff;
+  --color-backdrop: rgba(16, 24, 40, 0.46);
+  --color-shadow: rgba(16, 24, 40, 0.12);
 
   --color-print-bg: #fefefe;
   --color-print-ink: #111318;

@@ -1,9 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://moveday-five.vercel.app";
+
+export const viewport: Viewport = {
+  themeColor: "#fdfeff",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
