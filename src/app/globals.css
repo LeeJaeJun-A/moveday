@@ -957,14 +957,19 @@ details[open] > summary::after {
 }
 
 .dialog-drawer {
-  width: min(28rem, 100vw);
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(28rem, 100%);
+  max-width: none;
   height: 100dvh;
-  max-height: none;
-  margin: 0 0 0 auto;
+  max-height: 100dvh;
+  margin: 0;
+  overflow-y: auto;
 }
 
 .dialog-finder {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
+  max-width: none;
   max-height: 80dvh;
   margin: 10dvh auto auto;
   border-radius: var(--radius-outer);
@@ -972,6 +977,17 @@ details[open] > summary::after {
 
 .dialog-body {
   padding: 1rem 1.25rem 1.5rem;
+}
+
+.dialog-drawer .dialog-body {
+  min-height: 100%;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-drawer .fine-print {
+  margin-bottom: 0.85rem;
 }
 
 .dialog-head {
@@ -1001,8 +1017,17 @@ details[open] > summary::after {
   margin-top: 1rem;
 }
 
+.drawer-foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 0.75rem 0 calc(0.85rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+}
+
 .drawer-actions {
-  margin: 1.25rem 0 0.5rem;
+  margin: 0 0 0.25rem;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
@@ -1250,11 +1275,12 @@ details[open] > summary::after {
   }
 
   .dialog-drawer {
-    width: 100vw;
+    inset: auto 0 0 0;
+    width: 100%;
     max-width: none;
     height: auto;
     max-height: 88dvh;
-    margin: auto 0 0;
+    margin: 0;
     border-radius: 16px 16px 0 0;
   }
 
