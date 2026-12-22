@@ -384,13 +384,17 @@ export interface RegionOption {
 export type MoveType = "full" | "semi" | "studio";
 export type MoveDistance = "same_district" | "same_city" | "intercity";
 
+// 사다리차를 대는 층의 상한. 0 = 안 씀, 20 = 20층 이상
+export type LadderTier = 0 | 5 | 9 | 14 | 19 | 20;
+
 export interface HouseholdProfile {
   fromRegionSlug?: string | null;
   moveDate: string; // YYYY-MM-DD
   areaPyeong: number; // 10, 18, 24, 34, 42
   moveType: MoveType;
   distance: MoveDistance;
-  floorLadder: boolean;
+  ladderFrom: LadderTier; // 나가는 집
+  ladderTo: LadderTier; // 들어가는 집
   moveInCleaning: boolean;
   acInstallCount: number; // 0, 1, 2
   hasKids: boolean;
@@ -448,7 +452,7 @@ export interface EvaluatedPlace {
   genrankEntityUrl: string;
   naverMapUrl: string;
   kakaoMapUrl: string;
-  modelsThisWeekCount: number;
+  modelsThisWeekCount: number | null; // null = 4주 누적만 있는 전국 데이터
   activeModels4wCount: number;
   searchModelsCount: number;
   chatModelsCount: number;
@@ -472,6 +476,7 @@ export interface SettlementCategoryPack {
   status: "ok" | "empty" | "error";
   scope: "regional" | "parent_regional" | "national";
   scopeLabel: string;
+  askedLocality: string | null;
   regionNameUsed: string;
   questionText: string | null;
   questionSlug: string | null;
@@ -487,6 +492,5 @@ export interface SettlementCategoryPack {
   citations: CitationItem[];
   sourceBreakdown: SourceTypeBreakdown[];
   promotionalSharePercent: number;
-  publicAndDirectorySharePercent: number;
   errorMessage?: string;
 }

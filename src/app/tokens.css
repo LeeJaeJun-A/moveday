@@ -43,13 +43,14 @@
   --color-print-ink: #111318;
 
   /* Fixed Product Type Scale (1.14 ratio) */
-  --text-xs: 0.775rem;
+  --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-base: 0.965rem;
   --text-md: 1.08rem;
   --text-lg: 1.24rem;
   --text-xl: 1.48rem;
   --text-2xl: 1.78rem;
+  --text-figure: 2.5rem;
 
   /* Radii — clean modern product geometry */
   --radius-outer: 12px;
@@ -62,5 +63,5 @@
   --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Container */
-  --container-max: 80rem;
+  --container-max: 72rem;
 }

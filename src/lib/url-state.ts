@@ -1,7 +1,15 @@
 import { getDefaultMoveDate } from "./moving-calculator";
-import type { HouseholdProfile, MoveDistance, MoveType } from "./types";
+import type { HouseholdProfile, LadderTier, MoveDistance, MoveType } from "./types";
 
 export const DEFAULT_REGION_SLUG = "seoul-seongdong";
+
+const LADDER_TIERS: LadderTier[] = [0, 5, 9, 14, 19, 20];
+
+function parseLadderTier(raw: string | undefined, fallback: LadderTier): LadderTier {
+  if (raw === undefined) return fallback;
+  const n = Number.parseInt(raw, 10);
+  return LADDER_TIERS.find((t) => t === n) ?? fallback;
+}
 
 export function parseProfileFromSearchParams(
   sp: Record<string, string | string[] | undefined>
@@ -33,7 +41,11 @@ export function parseProfileFromSearchParams(
       ? rawDist
       : "same_city";
 
-  const floorLadder = getOne("ladder") ? getOne("ladder") === "1" : areaPyeong >= 18;
+  // ladder=0|1 은 층수를 받기 전에 공유된 옛 링크
+  const legacyLadder = getOne("ladder");
+  const usesLadder = legacyLadder ? legacyLadder === "1" : areaPyeong >= 18;
+  const ladderFrom = parseLadderTier(getOne("lf"), usesLadder ? 9 : 0);
+  const ladderTo = parseLadderTier(getOne("lt"), usesLadder ? 9 : 0);
   const moveInCleaning = getOne("clean") ? getOne("clean") === "1" : true;
 
   const rawAc = Number.parseInt(getOne("ac") ?? "1", 10);
@@ -63,7 +75,8 @@ export function parseProfileFromSearchParams(
       areaPyeong,
       moveType,
       distance,
-      floorLadder,
+      ladderFrom,
+      ladderTo,
       moveInCleaning,
       acInstallCount,
       hasKids,
@@ -86,7 +99,8 @@ export function buildProfileQueryString(
   params.set("py", String(profile.areaPyeong));
   params.set("type", profile.moveType);
   params.set("dist", profile.distance);
-  params.set("ladder", profile.floorLadder ? "1" : "0");
+  params.set("lf", String(profile.ladderFrom));
+  params.set("lt", String(profile.ladderTo));
   params.set("clean", profile.moveInCleaning ? "1" : "0");
   params.set("ac", String(profile.acInstallCount));
   if (profile.hasKids) params.set("kids", "1");
