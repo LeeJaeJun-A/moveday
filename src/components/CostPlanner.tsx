@@ -300,7 +300,7 @@ export function CostPlanner({
           {showItems ? "계산 내역 접기" : "어떻게 계산했나요?"}
         </button>
         <div className="items-body">
-          <CostItems budget={budget} />
+          <CostItems budget={budget} showPlaceLinks />
           <p className="fine-print">
             어림잡은 금액이에요. 중개수수료는 빠져 있고, 짐 양에 따라 달라지니 꼭 방문 견적으로
             확인하세요.
@@ -311,14 +311,29 @@ export function CostPlanner({
   );
 }
 
-export function CostItems({ budget }: { budget: MovingBudgetResult }) {
+const LINKED_COST_ITEM_IDS = new Set(["moving_truck", "cleaning"]);
+
+export function CostItems({
+  budget,
+  showPlaceLinks = false,
+}: {
+  budget: MovingBudgetResult;
+  showPlaceLinks?: boolean;
+}) {
   return (
     <dl className="cost-items tabular">
       {budget.items.map((item) => (
         <div key={item.id}>
           <dt>
             {item.label}
-            <small>{item.detail}</small>
+            <small>
+              {item.detail}
+              {showPlaceLinks && LINKED_COST_ITEM_IDS.has(item.id) ? (
+                <a href="#places" className="cost-jump">
+                  추천 업체 보기 ↓
+                </a>
+              ) : null}
+            </small>
           </dt>
           <dd>{formatManwon(item.midKrw)}</dd>
         </div>
